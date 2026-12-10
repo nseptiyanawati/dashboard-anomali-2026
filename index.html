@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Executive & Process Mining Dashboard — Anomaly & Tracking 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased">
+  <!-- MAIN DASHBOARD VIEW -->
+  <div id="mainDashboardView" class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Header & Controls -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-slate-900/90 border border-slate-800 p-5 rounded-2xl shadow-xl">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE ANALYTICS 2026</span>
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">ANOMALY DETECTION AKTIF</span>
+          <span id="dataBadge" class="text-xs text-slate-400">   </span>
+        </div>
+        <h1 class="text-2xl font-bold text-white mt-1">Dashboard Monitoring Transaksi & Anomali</h1>
+        <p class="text-sm text-slate-400">==============================================================</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="filterTipe" class="bg-slate-800 border border-slate-700 text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500">
+          <option value="ALL">Semua Tipe Transaksi</option>
+          <option value="PO_JASA">PO_JASA</option>
+          <option value="PO_BIJIH">PO_BIJIH</option>
+          <option value="PO_BARANG">PO_BARANG</option>
+          <option value="Non-PO">Non-PO</option>
+        </select>
+        <select id="filterBulan" class="bg-slate-800 border border-slate-700 text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500">
+          <option value="ALL">Semua Bulan</option>
+        </select>
+	<label id="uploadLabel" class="hidden cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-xl transition shadow">
+          <span>Upload .XLSX (Full 2.000 Trx)</span>
+          <input type="file" id="excelUpload" accept=".xlsx,.xls" class="hidden" />
+        </label>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Total Pengajuan</p>
+        <p id="kpiPengajuan" class="text-2xl font-bold text-white mt-1">Rp 972,30 M</p>
+        <p id="kpiTrxCount" class="text-xs text-slate-400 mt-2">2.000 dokumen pengajuan</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Realisasi Pembayaran</p>
+        <p id="kpiBayar" class="text-2xl font-bold text-emerald-400 mt-1">Rp 671,55 M</p>
+        <p id="kpiRate" class="text-xs text-emerald-300/80 mt-2">69,07% terserap|1.366 selesai</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Outstanding (Proses)</p>
+        <p id="kpiProses" class="text-2xl font-bold text-amber-400 mt-1">Rp 288,31 M</p>
+        <p id="kpiProsesCnt" class="text-xs text-amber-300/80 mt-2">596 transaksi menunggu</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Rata-Rata Lead Time</p>
+        <p id="kpiLeadTime" class="text-2xl font-bold text-sky-400 mt-1">8,21 Hari</p>
+	<p id="kpiLeadDetail" class="text-[11px] leading-snug text-slate-400 mt-2 whitespace-nowrap overflow-hidden text-ellipsis" title="Dok→SLIP: 5,62 hr | SLIP→SPM: 2,57 hr">
+  		Dok→SLIP: 5,62 hr | SLIP→SPM: 2,57 hr
+	</p>
+      </div>
+      <div class="bg-rose-950/40 border border-rose-800/70 p-5 rounded-2xl">
+        <p class="text-xs uppercase tracking-wider text-rose-300">Deteksi Anomali</p>
+        <p id="kpiAnomali" class="text-2xl font-bold text-rose-400 mt-1">12 Kasus</p>
+        <p class="text-xs text-rose-300/80 mt-2">Spike, Overpayment, Bottleneck & Bypass</p>
+      </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <h2 id="titleMonthly" class="text-base font-semibold text-white mb-1">Tren Bulanan: Nilai Pengajuan vs Realisasi Bayar (Rp Miliar)</h2>
+        <p class="text-xs text-slate-400 mb-4">Perbandingan nilai diajukan dan dibayarkan per bulan sesuai filter tipe transaksi</p>
+        <div class="h-80"><canvas id="chartMonthly"></canvas></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <h2 class="text-base font-semibold text-white mb-1">Distribusi Status & Komposisi</h2>
+        <p class="text-xs text-slate-400 mb-4">Proporsi volume transaksi berdasarkan status penyelesaian</p>
+        <div class="h-80"><canvas id="chartStatus"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Stacked Bar Rata-Rata Transaksi per Zona -->
+    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+          <h2 id="titleZonaStack" class="text-base font-semibold text-white">Rata-Rata Durasi Transaksi per Zona (Stacked Bar — Jam)</h2>
+          <p class="text-xs text-slate-400">Akumulasi rata-rata waktu pemrosesan tiap transaksi pada masing-masing zona alur kerja per bulan</p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Satuan: Jam / Transaksi</span>
+      </div>
+      <div class="h-96"><canvas id="chartZonaStack"></canvas></div>
+    </div>
+
+    <!-- Charts Row 2: Process Mining -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <h2 class="text-base font-semibold text-white mb-1">Bottleneck Zona Proses (Rata-Rata Durasi per Aktivitas)</h2>
+        <p class="text-xs text-slate-400 mb-4">Rata-rata waktu tunggu tiap event per zona dalam satuan jam</p>
+        <div class="h-80"><canvas id="chartZona"></canvas></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <h2 class="text-base font-semibold text-white mb-1">Top 10 Antrean Transaksi Tertahan (Status: Proses)</h2>
+        <p class="text-xs text-slate-400 mb-4">Titik aktivitas terakhir tempat transaksi sedang menunggu tindak lanjut</p>
+        <div class="h-80"><canvas id="chartStuck"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Table: Top Slowest Activities -->
+    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl overflow-x-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Matriks Aktivitas Terlama (Process Mining SLA)</h2>
+          <p class="text-xs text-slate-400">Urutan aktivitas berdasarkan rata-rata durasi pemrosesan terpanjang</p>
+        </div>
+      </div>
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase">
+            <th class="py-3 px-3">Tipe</th>
+            <th class="py-3 px-3">Zona</th>
+            <th class="py-3 px-3">Aktivitas</th>
+            <th class="py-3 px-3 text-right">Frekuensi</th>
+            <th class="py-3 px-3 text-right">Rata-Rata (Jam)</th>
+            <th class="py-3 px-3 text-right">P90 (Jam)</th>
+          </tr>
+        </thead>
+        <tbody id="tableActivities" class="divide-y divide-slate-800/70"></tbody>
+      </table>
+    </div>
+
+    <!-- Table Daftar Data Tiap Transaksi (Klik untuk Halaman Detail Penuh) -->
+    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Daftar Detail Transaksi & Audit Anomali</h2>
+          <p class="text-xs text-slate-400">   </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterAnomaliTrx" class="bg-slate-800 border border-slate-700 text-xs rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-rose-500">
+            <option value="ALL">Semua Kondisi (Normal & Anomali)</option>
+            <option value="ANOMALI">Hanya Transaksi Anomali</option>
+            <option value="NORMAL">Hanya Transaksi Normal</option>
+          </select>
+          <select id="filterStatusTrx" class="bg-slate-800 border border-slate-700 text-xs rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">Semua Status</option>
+            <option value="selesai">Selesai</option>
+            <option value="proses">Proses</option>
+            <option value="belum diproses">Belum Diproses</option>
+          </select>
+          <input type="text" id="searchTrx" placeholder="Cari No. Pengajuan / Jenis Anomali..." class="bg-slate-800 border border-slate-700 text-xs rounded-xl px-3 py-2 text-slate-200 w-64 focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[520px] overflow-y-auto rounded-xl border border-slate-800">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-800/95 sticky top-0 z-10 text-slate-300 uppercase">
+            <tr>
+              <th class="py-3 px-3">No. Pengajuan</th>
+              <th class="py-3 px-3">Tgl Dokumen</th>
+              <th class="py-3 px-3">Tipe</th>
+              <th class="py-3 px-3">Status</th>
+              <th class="py-3 px-3">Deteksi Anomali</th>
+              <th class="py-3 px-3 text-right">Pengajuan (Rp Jt)</th>
+              <th class="py-3 px-3 text-right">Bayar (Rp Jt)</th>
+              <th class="py-3 px-3 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableTransactions" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+      <div class="flex items-center justify-between mt-3 text-xs text-slate-400">
+        <span id="trxTableInfo">Menampilkan transaksi</span>
+        <span>   </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-WIDTH TRANSACTION DETAIL PAGE VIEW (Muncul saat user mengklik transaksi) -->
+  <div id="detailPageView" class="hidden min-h-screen bg-slate-950 text-slate-100">
+    <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+      <!-- Top Navigation Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl">
+        <div class="flex items-center gap-3">
+          <button id="btnBackToDashboard" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl border border-slate-700 transition">
+            <span>← Kembali ke Dashboard</span>
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="detBadgeTipe" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">PO_JASA</span>
+              <span id="detBadgeStatus" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">proses</span>
+              <span id="detBadgeAnom" class="hidden px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">ANOMALI</span>
+            </div>
+            <h1 id="detTitleId" class="text-2xl font-bold text-white mt-1">Detail Transaksi: EPC.2604-40123-T1</h1>
+          </div>
+        </div>
+        <div class="text-left sm:text-right">
+          <p class="text-xs text-slate-400">Total Akumulasi Waktu Proses</p>
+          <p id="detTotalDuration" class="text-2xl font-bold text-sky-400">0,0 Jam (0,0 Hari)</p>
+        </div>
+      </div>
+
+      <!-- Alert Banner jika Transaksi Memiliki Anomali -->
+      <div id="detAnomalyBanner" class="hidden bg-rose-950/60 border border-rose-600/60 p-5 rounded-2xl flex items-start gap-4">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 font-bold text-lg shrink-0">!</div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="detAnomTitle" class="text-base font-bold text-rose-300">Terdeteksi Anomali</h3>
+            <span id="detAnomZonaTag" class="px-2 py-0.5 text-xs rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/30">Zona</span>
+          </div>
+          <p id="detAnomDesc" class="text-sm text-rose-100/90 mt-1">Keterangan anomali transaksi.</p>
+        </div>
+      </div>
+
+      <!-- Ringkasan Atribut Master Transaksi -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <p class="text-xs text-slate-400">Tanggal Dokumen</p>
+          <p id="detTglDok" class="text-lg font-bold text-white mt-1">-</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <p class="text-xs text-slate-400">Nilai Pengajuan</p>
+          <p id="detNilaiAjuan" class="text-lg font-bold text-indigo-300 mt-1">-</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <p class="text-xs text-slate-400">Realisasi Pembayaran</p>
+          <p id="detNilaiBayar" class="text-lg font-bold text-emerald-400 mt-1">-</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <p class="text-xs text-slate-400">Nomor SLIP</p>
+          <p id="detNoSlip" class="text-lg font-bold text-slate-200 mt-1">-</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <p class="text-xs text-slate-400">Nomor SPM</p>
+          <p id="detNoSpm" class="text-lg font-bold text-slate-200 mt-1">-</p>
+        </div>
+      </div>
+
+      <!-- Ringkasan Distribusi Waktu per Zona (Horizontal Bar Chart pada Halaman Detail) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <h2 class="text-base font-semibold text-white mb-1">Akumulasi Waktu per Zona</h2>
+          <p class="text-xs text-slate-400 mb-4">Total jam yang dihabiskan transaksi ini di tiap zona</p>
+          <div class="h-72"><canvas id="chartDetailZona"></canvas></div>
+        </div>
+
+        <!-- Timeline Step-by-Step -->
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-white">Timeline Detail Progres & Log Aktivitas</h2>
+              <p class="text-xs text-slate-400">Urutan kronologis perpindahan dokumen antar zona dan PIC</p>
+            </div>
+            <span id="detStepCountBadge" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 Tahap</span>
+          </div>
+          <div id="detTimelineContainer" class="space-y-3 max-h-[560px] overflow-y-auto pr-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    Chart.register(ChartDataLabels);
+
+    const TYPE_SUMMARY = {"ALL": {"cnt": 2000, "selesai": 1366, "proses": 596, "belum": 38, "anomCnt": 12, "pengajuan": 972.3, "bayar": 671.55, "prosesVal": 288.31, "dTot": 8.21, "dSlip": 5.62, "dSpm": 2.57}, "PO_JASA": {"cnt": 490, "selesai": 341, "proses": 142, "belum": 7, "anomCnt": 6, "pengajuan": 631.38, "bayar": 436.4, "prosesVal": 189.42, "dTot": 8.18, "dSlip": 5.62, "dSpm": 2.57}, "PO_BIJIH": {"cnt": 607, "selesai": 421, "proses": 176, "belum": 10, "anomCnt": 2, "pengajuan": 198.76, "bayar": 138.1, "prosesVal": 57.25, "dTot": 8.18, "dSlip": 5.62, "dSpm": 2.57}, "PO_BARANG": {"cnt": 412, "selesai": 277, "proses": 124, "belum": 11, "anomCnt": 2, "pengajuan": 135.63, "bayar": 93.05, "prosesVal": 39.24, "dTot": 8.18, "dSlip": 5.62, "dSpm": 2.57}, "Non-PO": {"cnt": 491, "selesai": 327, "proses": 154, "belum": 10, "anomCnt": 2, "pengajuan": 6.54, "bayar": 4.0, "prosesVal": 2.4, "dTot": 8.18, "dSlip": 5.62, "dSpm": 2.57}};
+    const MONTHLY_DATA = [{"bulan": "2026-01", "tipe": "ALL", "cnt": 173, "selesai": 120, "proses": 47, "belum": 6, "pengajuan": 98.27, "bayar": 73.4}, {"bulan": "2026-02", "tipe": "ALL", "cnt": 171, "selesai": 111, "proses": 56, "belum": 4, "pengajuan": 86.85, "bayar": 48.05}, {"bulan": "2026-03", "tipe": "ALL", "cnt": 173, "selesai": 120, "proses": 51, "belum": 2, "pengajuan": 71.96, "bayar": 46.88}, {"bulan": "2026-04", "tipe": "ALL", "cnt": 190, "selesai": 132, "proses": 56, "belum": 2, "pengajuan": 105.54, "bayar": 67.08}, {"bulan": "2026-05", "tipe": "ALL", "cnt": 186, "selesai": 127, "proses": 56, "belum": 3, "pengajuan": 88.82, "bayar": 59.14}, {"bulan": "2026-06", "tipe": "ALL", "cnt": 169, "selesai": 113, "proses": 51, "belum": 5, "pengajuan": 80.59, "bayar": 59.19}, {"bulan": "2026-07", "tipe": "ALL", "cnt": 194, "selesai": 140, "proses": 51, "belum": 3, "pengajuan": 76.42, "bayar": 55.4}, {"bulan": "2026-08", "tipe": "ALL", "cnt": 198, "selesai": 138, "proses": 56, "belum": 4, "pengajuan": 90.72, "bayar": 63.93}, {"bulan": "2026-09", "tipe": "ALL", "cnt": 172, "selesai": 109, "proses": 62, "belum": 1, "pengajuan": 81.56, "bayar": 54.32}, {"bulan": "2026-10", "tipe": "ALL", "cnt": 209, "selesai": 138, "proses": 65, "belum": 6, "pengajuan": 102.53, "bayar": 75.37}, {"bulan": "2026-11", "tipe": "ALL", "cnt": 165, "selesai": 118, "proses": 45, "belum": 2, "pengajuan": 89.05, "bayar": 68.78}, {"bulan": "2026-01", "tipe": "PO_JASA", "cnt": 56, "selesai": 41, "proses": 14, "belum": 1, "pengajuan": 71.07, "bayar": 53.44}, {"bulan": "2026-02", "tipe": "PO_JASA", "cnt": 43, "selesai": 19, "proses": 23, "belum": 1, "pengajuan": 58.11, "bayar": 25.29}, {"bulan": "2026-03", "tipe": "PO_JASA", "cnt": 34, "selesai": 23, "proses": 10, "belum": 1, "pengajuan": 39.55, "bayar": 24.31}, {"bulan": "2026-04", "tipe": "PO_JASA", "cnt": 45, "selesai": 32, "proses": 12, "belum": 1, "pengajuan": 72.32, "bayar": 43.82}, {"bulan": "2026-05", "tipe": "PO_JASA", "cnt": 47, "selesai": 32, "proses": 15, "belum": 0, "pengajuan": 58.94, "bayar": 39.7}, {"bulan": "2026-06", "tipe": "PO_JASA", "cnt": 42, "selesai": 35, "proses": 7, "belum": 0, "pengajuan": 50.5, "bayar": 41.08}, {"bulan": "2026-07", "tipe": "PO_JASA", "cnt": 34, "selesai": 26, "proses": 7, "belum": 1, "pengajuan": 41.45, "bayar": 30.28}, {"bulan": "2026-08", "tipe": "PO_JASA", "cnt": 50, "selesai": 35, "proses": 14, "belum": 1, "pengajuan": 62.33, "bayar": 45.22}, {"bulan": "2026-09", "tipe": "PO_JASA", "cnt": 45, "selesai": 29, "proses": 16, "belum": 0, "pengajuan": 52.85, "bayar": 35.87}, {"bulan": "2026-10", "tipe": "PO_JASA", "cnt": 53, "selesai": 34, "proses": 18, "belum": 1, "pengajuan": 66.27, "bayar": 49.83}, {"bulan": "2026-11", "tipe": "PO_JASA", "cnt": 41, "selesai": 35, "proses": 6, "belum": 0, "pengajuan": 57.99, "bayar": 47.55}, {"bulan": "2026-01", "tipe": "PO_BIJIH", "cnt": 37, "selesai": 27, "proses": 9, "belum": 1, "pengajuan": 12.57, "bayar": 9.35}, {"bulan": "2026-02", "tipe": "PO_BIJIH", "cnt": 46, "selesai": 38, "proses": 8, "belum": 0, "pengajuan": 16.07, "bayar": 13.27}, {"bulan": "2026-03", "tipe": "PO_BIJIH", "cnt": 60, "selesai": 42, "proses": 17, "belum": 1, "pengajuan": 20.59, "bayar": 14.31}, {"bulan": "2026-04", "tipe": "PO_BIJIH", "cnt": 62, "selesai": 45, "proses": 17, "belum": 0, "pengajuan": 19.94, "bayar": 14.81}, {"bulan": "2026-05", "tipe": "PO_BIJIH", "cnt": 50, "selesai": 33, "proses": 17, "belum": 0, "pengajuan": 16.19, "bayar": 10.63}, {"bulan": "2026-06", "tipe": "PO_BIJIH", "cnt": 55, "selesai": 32, "proses": 19, "belum": 4, "pengajuan": 17.68, "bayar": 10.0}, {"bulan": "2026-07", "tipe": "PO_BIJIH", "cnt": 62, "selesai": 46, "proses": 16, "belum": 0, "pengajuan": 20.3, "bayar": 14.87}, {"bulan": "2026-08", "tipe": "PO_BIJIH", "cnt": 61, "selesai": 43, "proses": 17, "belum": 1, "pengajuan": 19.35, "bayar": 13.46}, {"bulan": "2026-09", "tipe": "PO_BIJIH", "cnt": 54, "selesai": 37, "proses": 16, "belum": 1, "pengajuan": 17.3, "bayar": 11.05}, {"bulan": "2026-10", "tipe": "PO_BIJIH", "cnt": 60, "selesai": 39, "proses": 20, "belum": 1, "pengajuan": 19.31, "bayar": 12.77}, {"bulan": "2026-11", "tipe": "PO_BIJIH", "cnt": 60, "selesai": 39, "proses": 20, "belum": 1, "pengajuan": 19.46, "bayar": 13.59}, {"bulan": "2026-01", "tipe": "PO_BARANG", "cnt": 41, "selesai": 30, "proses": 9, "belum": 2, "pengajuan": 13.71, "bayar": 10.36}, {"bulan": "2026-02", "tipe": "PO_BARANG", "cnt": 36, "selesai": 27, "proses": 8, "belum": 1, "pengajuan": 12.16, "bayar": 9.19}, {"bulan": "2026-03", "tipe": "PO_BARANG", "cnt": 33, "selesai": 22, "proses": 11, "belum": 0, "pengajuan": 11.31, "bayar": 7.9}, {"bulan": "2026-04", "tipe": "PO_BARANG", "cnt": 43, "selesai": 27, "proses": 15, "belum": 1, "pengajuan": 12.79, "bayar": 8.09}, {"bulan": "2026-05", "tipe": "PO_BARANG", "cnt": 42, "selesai": 26, "proses": 14, "belum": 2, "pengajuan": 13.06, "bayar": 8.34}, {"bulan": "2026-06", "tipe": "PO_BARANG", "cnt": 36, "selesai": 23, "proses": 13, "belum": 0, "pengajuan": 12.02, "bayar": 7.87}, {"bulan": "2026-07", "tipe": "PO_BARANG", "cnt": 41, "selesai": 29, "proses": 11, "belum": 1, "pengajuan": 13.9, "bayar": 9.72}, {"bulan": "2026-08", "tipe": "PO_BARANG", "cnt": 29, "selesai": 17, "proses": 12, "belum": 0, "pengajuan": 8.33, "bayar": 4.73}, {"bulan": "2026-09", "tipe": "PO_BARANG", "cnt": 30, "selesai": 19, "proses": 11, "belum": 0, "pengajuan": 10.86, "bayar": 7.1}, {"bulan": "2026-10", "tipe": "PO_BARANG", "cnt": 48, "selesai": 36, "proses": 9, "belum": 3, "pengajuan": 16.3, "bayar": 12.42}, {"bulan": "2026-11", "tipe": "PO_BARANG", "cnt": 33, "selesai": 21, "proses": 11, "belum": 1, "pengajuan": 11.19, "bayar": 7.33}, {"bulan": "2026-01", "tipe": "Non-PO", "cnt": 39, "selesai": 22, "proses": 15, "belum": 2, "pengajuan": 0.92, "bayar": 0.25}, {"bulan": "2026-02", "tipe": "Non-PO", "cnt": 46, "selesai": 27, "proses": 17, "belum": 2, "pengajuan": 0.51, "bayar": 0.3}, {"bulan": "2026-03", "tipe": "Non-PO", "cnt": 46, "selesai": 33, "proses": 13, "belum": 0, "pengajuan": 0.51, "bayar": 0.36}, {"bulan": "2026-04", "tipe": "Non-PO", "cnt": 40, "selesai": 28, "proses": 12, "belum": 0, "pengajuan": 0.5, "bayar": 0.35}, {"bulan": "2026-05", "tipe": "Non-PO", "cnt": 47, "selesai": 36, "proses": 10, "belum": 1, "pengajuan": 0.62, "bayar": 0.48}, {"bulan": "2026-06", "tipe": "Non-PO", "cnt": 36, "selesai": 23, "proses": 12, "belum": 1, "pengajuan": 0.39, "bayar": 0.24}, {"bulan": "2026-07", "tipe": "Non-PO", "cnt": 57, "selesai": 39, "proses": 17, "belum": 1, "pengajuan": 0.77, "bayar": 0.53}, {"bulan": "2026-08", "tipe": "Non-PO", "cnt": 58, "selesai": 43, "proses": 13, "belum": 2, "pengajuan": 0.7, "bayar": 0.52}, {"bulan": "2026-09", "tipe": "Non-PO", "cnt": 43, "selesai": 24, "proses": 19, "belum": 0, "pengajuan": 0.55, "bayar": 0.3}, {"bulan": "2026-10", "tipe": "Non-PO", "cnt": 48, "selesai": 29, "proses": 18, "belum": 1, "pengajuan": 0.66, "bayar": 0.35}, {"bulan": "2026-11", "tipe": "Non-PO", "cnt": 31, "selesai": 23, "proses": 8, "belum": 0, "pengajuan": 0.4, "bayar": 0.31}];
+    let ZONA_STACK_DATA = [{"b": "2026-01", "t": "ALL", "pengaju": 60.5, "verifikasi dokumen": 26.9, "akuntansi": 44.7, "keuangan": 89.3, "direksi": 43.9, "pembayaran": 54.3}, {"b": "2026-02", "t": "ALL", "pengaju": 70.8, "verifikasi dokumen": 27.5, "akuntansi": 40.6, "keuangan": 85.6, "direksi": 44.6, "pembayaran": 56.2}, {"b": "2026-03", "t": "ALL", "pengaju": 77.1, "verifikasi dokumen": 30.1, "akuntansi": 43.5, "keuangan": 85.0, "direksi": 44.3, "pembayaran": 57.2}, {"b": "2026-04", "t": "ALL", "pengaju": 74.0, "verifikasi dokumen": 29.2, "akuntansi": 43.4, "keuangan": 84.4, "direksi": 42.5, "pembayaran": 55.4}, {"b": "2026-05", "t": "ALL", "pengaju": 67.8, "verifikasi dokumen": 28.1, "akuntansi": 45.6, "keuangan": 83.6, "direksi": 42.8, "pembayaran": 57.4}, {"b": "2026-06", "t": "ALL", "pengaju": 74.5, "verifikasi dokumen": 28.4, "akuntansi": 45.4, "keuangan": 83.6, "direksi": 42.2, "pembayaran": 53.7}, {"b": "2026-07", "t": "ALL", "pengaju": 81.6, "verifikasi dokumen": 29.2, "akuntansi": 44.5, "keuangan": 82.5, "direksi": 41.4, "pembayaran": 53.8}, {"b": "2026-08", "t": "ALL", "pengaju": 78.2, "verifikasi dokumen": 27.7, "akuntansi": 44.4, "keuangan": 85.8, "direksi": 46.2, "pembayaran": 56.6}, {"b": "2026-09", "t": "ALL", "pengaju": 75.5, "verifikasi dokumen": 28.0, "akuntansi": 42.6, "keuangan": 84.6, "direksi": 42.5, "pembayaran": 53.8}, {"b": "2026-10", "t": "ALL", "pengaju": 72.3, "verifikasi dokumen": 27.8, "akuntansi": 43.3, "keuangan": 85.6, "direksi": 43.7, "pembayaran": 54.6}, {"b": "2026-11", "t": "ALL", "pengaju": 76.2, "verifikasi dokumen": 28.6, "akuntansi": 44.3, "keuangan": 86.4, "direksi": 44.9, "pembayaran": 55.4}, {"b": "2026-01", "t": "PO_JASA", "pengaju": 22.8, "verifikasi dokumen": 24.5, "akuntansi": 41.3, "keuangan": 88.8, "direksi": 44.8, "pembayaran": 45.1}, {"b": "2026-02", "t": "PO_JASA", "pengaju": 20.4, "verifikasi dokumen": 25.4, "akuntansi": 38.5, "keuangan": 85.1, "direksi": 39.1, "pembayaran": 53.5}, {"b": "2026-03", "t": "PO_JASA", "pengaju": 19.1, "verifikasi dokumen": 24.8, "akuntansi": 44.7, "keuangan": 95.3, "direksi": 43.2, "pembayaran": 52.5}, {"b": "2026-04", "t": "PO_JASA", "pengaju": 22.4, "verifikasi dokumen": 23.0, "akuntansi": 44.2, "keuangan": 92.5, "direksi": 43.6, "pembayaran": 45.4}, {"b": "2026-05", "t": "PO_JASA", "pengaju": 23.2, "verifikasi dokumen": 22.6, "akuntansi": 44.2, "keuangan": 78.4, "direksi": 42.8, "pembayaran": 51.9}, {"b": "2026-06", "t": "PO_JASA", "pengaju": 21.5, "verifikasi dokumen": 22.8, "akuntansi": 49.1, "keuangan": 86.6, "direksi": 41.6, "pembayaran": 51.3}, {"b": "2026-07", "t": "PO_JASA", "pengaju": 22.1, "verifikasi dokumen": 24.6, "akuntansi": 46.3, "keuangan": 81.2, "direksi": 37.2, "pembayaran": 48.3}, {"b": "2026-08", "t": "PO_JASA", "pengaju": 21.7, "verifikasi dokumen": 22.5, "akuntansi": 41.9, "keuangan": 86.9, "direksi": 49.8, "pembayaran": 44.8}, {"b": "2026-09", "t": "PO_JASA", "pengaju": 22.8, "verifikasi dokumen": 19.4, "akuntansi": 40.3, "keuangan": 81.6, "direksi": 35.7, "pembayaran": 46.1}, {"b": "2026-10", "t": "PO_JASA", "pengaju": 23.0, "verifikasi dokumen": 20.3, "akuntansi": 43.5, "keuangan": 91.8, "direksi": 44.4, "pembayaran": 44.3}, {"b": "2026-11", "t": "PO_JASA", "pengaju": 25.6, "verifikasi dokumen": 21.6, "akuntansi": 44.6, "keuangan": 86.1, "direksi": 49.1, "pembayaran": 54.1}, {"b": "2026-01", "t": "PO_BIJIH", "pengaju": 141.8, "verifikasi dokumen": 40.3, "akuntansi": 45.3, "keuangan": 86.8, "direksi": 44.2, "pembayaran": 42.8}, {"b": "2026-02", "t": "PO_BIJIH", "pengaju": 150.0, "verifikasi dokumen": 37.9, "akuntansi": 41.6, "keuangan": 89.6, "direksi": 47.0, "pembayaran": 43.0}, {"b": "2026-03", "t": "PO_BIJIH", "pengaju": 139.8, "verifikasi dokumen": 45.2, "akuntansi": 45.7, "keuangan": 81.8, "direksi": 44.6, "pembayaran": 41.4}, {"b": "2026-04", "t": "PO_BIJIH", "pengaju": 143.4, "verifikasi dokumen": 45.1, "akuntansi": 39.1, "keuangan": 80.4, "direksi": 43.6, "pembayaran": 48.6}, {"b": "2026-05", "t": "PO_BIJIH", "pengaju": 136.2, "verifikasi dokumen": 44.6, "akuntansi": 45.8, "keuangan": 86.6, "direksi": 44.3, "pembayaran": 42.2}, {"b": "2026-06", "t": "PO_BIJIH", "pengaju": 149.4, "verifikasi dokumen": 43.9, "akuntansi": 41.6, "keuangan": 79.5, "direksi": 43.6, "pembayaran": 39.8}, {"b": "2026-07", "t": "PO_BIJIH", "pengaju": 146.7, "verifikasi dokumen": 47.9, "akuntansi": 48.7, "keuangan": 84.9, "direksi": 41.0, "pembayaran": 40.0}, {"b": "2026-08", "t": "PO_BIJIH", "pengaju": 144.8, "verifikasi dokumen": 42.5, "akuntansi": 46.4, "keuangan": 88.3, "direksi": 45.7, "pembayaran": 41.5}, {"b": "2026-09", "t": "PO_BIJIH", "pengaju": 146.3, "verifikasi dokumen": 41.2, "akuntansi": 42.1, "keuangan": 81.9, "direksi": 45.6, "pembayaran": 41.8}, {"b": "2026-10", "t": "PO_BIJIH", "pengaju": 141.4, "verifikasi dokumen": 47.4, "akuntansi": 42.0, "keuangan": 90.2, "direksi": 45.1, "pembayaran": 43.5}, {"b": "2026-11", "t": "PO_BIJIH", "pengaju": 145.3, "verifikasi dokumen": 41.8, "akuntansi": 45.8, "keuangan": 86.7, "direksi": 43.2, "pembayaran": 41.5}, {"b": "2026-01", "t": "PO_BARANG", "pengaju": 25.1, "verifikasi dokumen": 22.0, "akuntansi": 48.2, "keuangan": 89.4, "direksi": 42.3, "pembayaran": 47.6}, {"b": "2026-02", "t": "PO_BARANG", "pengaju": 20.8, "verifikasi dokumen": 21.2, "akuntansi": 41.4, "keuangan": 78.3, "direksi": 45.7, "pembayaran": 46.0}, {"b": "2026-03", "t": "PO_BARANG", "pengaju": 24.3, "verifikasi dokumen": 23.1, "akuntansi": 42.8, "keuangan": 80.6, "direksi": 44.9, "pembayaran": 47.6}, {"b": "2026-04", "t": "PO_BARANG", "pengaju": 20.3, "verifikasi dokumen": 19.5, "akuntansi": 45.1, "keuangan": 78.9, "direksi": 39.7, "pembayaran": 39.8}, {"b": "2026-05", "t": "PO_BARANG", "pengaju": 19.8, "verifikasi dokumen": 18.9, "akuntansi": 44.4, "keuangan": 79.5, "direksi": 41.0, "pembayaran": 45.4}, {"b": "2026-06", "t": "PO_BARANG", "pengaju": 22.7, "verifikasi dokumen": 23.5, "akuntansi": 46.3, "keuangan": 81.9, "direksi": 41.3, "pembayaran": 40.9}, {"b": "2026-07", "t": "PO_BARANG", "pengaju": 22.5, "verifikasi dokumen": 20.3, "akuntansi": 43.1, "keuangan": 85.6, "direksi": 45.7, "pembayaran": 41.1}, {"b": "2026-08", "t": "PO_BARANG", "pengaju": 20.4, "verifikasi dokumen": 21.8, "akuntansi": 43.7, "keuangan": 79.2, "direksi": 40.8, "pembayaran": 44.5}, {"b": "2026-09", "t": "PO_BARANG", "pengaju": 19.7, "verifikasi dokumen": 22.3, "akuntansi": 44.3, "keuangan": 92.1, "direksi": 48.1, "pembayaran": 40.6}, {"b": "2026-10", "t": "PO_BARANG", "pengaju": 23.2, "verifikasi dokumen": 21.0, "akuntansi": 44.0, "keuangan": 76.5, "direksi": 41.4, "pembayaran": 43.7}, {"b": "2026-11", "t": "PO_BARANG", "pengaju": 19.3, "verifikasi dokumen": 22.6, "akuntansi": 42.2, "keuangan": 84.5, "direksi": 42.1, "pembayaran": 44.5}, {"b": "2026-01", "t": "Non-PO", "pengaju": 74.5, "verifikasi dokumen": 21.9, "akuntansi": 45.7, "keuangan": 92.6, "direksi": 0.0, "pembayaran": 92.9}, {"b": "2026-02", "t": "Non-PO", "pengaju": 75.7, "verifikasi dokumen": 23.9, "akuntansi": 41.1, "keuangan": 88.6, "direksi": 0.0, "pembayaran": 87.4}, {"b": "2026-03", "t": "Non-PO", "pengaju": 76.2, "verifikasi dokumen": 20.4, "akuntansi": 40.2, "keuangan": 85.2, "direksi": 0.0, "pembayaran": 88.6}, {"b": "2026-04", "t": "Non-PO", "pengaju": 79.5, "verifikasi dokumen": 23.8, "akuntansi": 46.8, "keuangan": 85.8, "direksi": 0.0, "pembayaran": 92.1}, {"b": "2026-05", "t": "Non-PO", "pengaju": 80.7, "verifikasi dokumen": 25.5, "akuntansi": 47.8, "keuangan": 88.6, "direksi": 0.0, "pembayaran": 85.7}, {"b": "2026-06", "t": "Non-PO", "pengaju": 82.3, "verifikasi dokumen": 20.0, "akuntansi": 44.6, "keuangan": 86.9, "direksi": 0.0, "pembayaran": 88.4}, {"b": "2026-07", "t": "Non-PO", "pengaju": 86.8, "verifikasi dokumen": 18.7, "akuntansi": 39.6, "keuangan": 78.2, "direksi": 0.0, "pembayaran": 84.2}, {"b": "2026-08", "t": "Non-PO", "pengaju": 86.0, "verifikasi dokumen": 20.6, "akuntansi": 45.4, "keuangan": 85.9, "direksi": 0.0, "pembayaran": 87.0}, {"b": "2026-09", "t": "Non-PO", "pengaju": 82.4, "verifikasi dokumen": 25.7, "akuntansi": 44.9, "keuangan": 87.4, "direksi": 0.0, "pembayaran": 89.7}, {"b": "2026-10", "t": "Non-PO", "pengaju": 87.3, "verifikasi dokumen": 20.5, "akuntansi": 44.1, "keuangan": 82.0, "direksi": 0.0, "pembayaran": 93.4}, {"b": "2026-11", "t": "Non-PO", "pengaju": 70.4, "verifikasi dokumen": 19.5, "akuntansi": 43.1, "keuangan": 88.5, "direksi": 0.0, "pembayaran": 91.7}];
+    let TRANSACTIONS_DATA = [{"id": "EPC.2601-40080-T1", "tgl": "2026-01-05", "b": "2026-01", "t": "PO_JASA", "s": "proses", "p": 926.23, "by": 0.0, "sl": "SLIP-254690", "sp": "SPM-3591393", "anom": "ANOMALI", "anomJenis": "Bottleneck Zona Keuangan", "anomZona": "Zona Keuangan", "anomKet": "Approval SPM di Zona Keuangan tertahan selama 246,0 jam (10,25 hari)", "lg": [["pengaju", "Pembuatan Invoice Mitra", "dki_consultan", "01-05 13:35", "01-05 13:35", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "beny", "01-05 13:35", "01-06 03:09", 13.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "01-06 03:09", "01-06 04:34", 1.4], ["akuntansi", "Review SLIP", "ikhsan", "01-06 04:34", "01-07 23:31", 43.0], ["akuntansi", "Approval", "ikhsan", "01-07 23:31", "01-08 05:50", 6.3], ["keuangan", "Create SPM", "karin", "01-08 05:50", "01-08 13:04", 7.2], ["keuangan", "Approval SPM", "maudy", "01-08 13:04", "01-18 19:04", 246.0]]}, {"id": "EPC.2601-40084-T1", "tgl": "2026-01-31", "b": "2026-01", "t": "PO_JASA", "s": "selesai", "p": 54.05, "by": 54.05, "sl": "SLIP-1277789", "sp": "SPM-6266295", "anom": "ANOMALI", "anomJenis": "Bypass Otorisasi Zona", "anomZona": "Zona Keuangan & Direksi", "anomKet": "Transaksi berstatus SELESAI & dibayar tanpa melewati tahap Zona Keuangan & Direksi", "lg": [["pengaju", "Pembuatan Invoice Mitra", "abi", "01-31 13:13", "01-31 13:13", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "rizky", "01-31 13:13", "02-01 21:50", 32.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "02-01 21:50", "02-02 05:04", 7.2], ["akuntansi", "Review SLIP", "jehan", "02-02 05:04", "02-03 04:47", 23.7], ["akuntansi", "Approval", "ikhsan", "02-03 04:47", "02-04 15:34", 34.8], ["pembayaran", "Activity approval Penuh", "razi", "02-10 11:38", "02-12 13:12", 49.6], ["pembayaran", "Ready To Clear", "razi", "02-12 13:12", "02-14 05:48", 40.6]]}, {"id": "EPC.2601-40128-T1", "tgl": "2026-01-01", "b": "2026-01", "t": "PO_JASA", "s": "proses", "p": 1215.59, "by": 0.0, "sl": "-", "sp": "-", "anom": "ANOMALI", "anomJenis": "Bottleneck Zona Direksi", "anomZona": "Zona Direksi", "anomKet": "Persetujuan Direksi tertahan selama 318,0 jam (13,25 hari)", "lg": [["pengaju", "Pembuatan Invoice Mitra", "abi", "01-01 11:09", "01-01 11:09", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "erik", "01-01 11:09", "01-01 20:37", 9.5], ["direksi", "Approval SPM Direksi (Pending Eskalasi)", "ogy", "01-01 20:37", "01-15 02:37", 318.0]]}, {"id": "EPC.2601-40254-T1", "tgl": "2026-01-19", "b": "2026-01", "t": "PO_JASA", "s": "belum diproses", "p": 1941.72, "by": 0.0, "sl": "SLIP-ANOM-9901", "sp": "-", "anom": "ANOMALI", "anomJenis": "Inkonsistensi Status vs SLIP", "anomZona": "Zona Verifikasi Dokumen", "anomKet": "Status masih \"belum diproses\" dan log kosong, tetapi No. SLIP sudah terbit", "lg": []}, {"id": "EPC.2602-40129-T1", "tgl": "2026-02-27", "b": "2026-02", "t": "PO_JASA", "s": "proses", "p": 2292.78, "by": 0.0, "sl": "-", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "atta", "02-27 16:45", "02-27 16:45", 0.0]]}, {"id": "EPC.2602-40174-T1", "tgl": "2026-02-24", "b": "2026-02", "t": "PO_JASA", "s": "belum diproses", "p": 220.08, "by": 0.0, "sl": "-", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": []}, {"id": "EPC.2602-40178-T1", "tgl": "2026-02-01", "b": "2026-02", "t": "PO_JASA", "s": "proses", "p": 2327.27, "by": 0.0, "sl": "SLIP-9654018", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "erik", "02-01 12:45", "02-01 12:45", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "hary", "02-01 12:45", "02-02 19:16", 30.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "02-02 19:16", "02-03 06:22", 11.1], ["akuntansi", "Review SLIP", "jehan", "02-03 06:22", "02-03 18:01", 11.7], ["akuntansi", "Approval", "jehan", "02-03 18:01", "02-04 10:44", 16.7]]}, {"id": "EPC.2602-40255-T1", "tgl": "2026-02-21", "b": "2026-02", "t": "PO_JASA", "s": "proses", "p": 2317.48, "by": 0.0, "sl": "SLIP-3887049", "sp": "SPM-7406910", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "02-21 16:53", "02-21 16:53", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "gany", "02-21 16:53", "02-23 05:13", 36.3], ["verifikasi dokumen", "Route SLip Start", "[system]", "02-23 05:13", "02-24 05:01", 23.8], ["akuntansi", "Review SLIP", "ikhsan", "02-24 05:01", "02-25 18:30", 37.5], ["akuntansi", "Approval", "ikhsan", "02-25 18:30", "02-26 16:30", 22.0], ["keuangan", "Create SPM", "lala", "02-26 16:30", "02-27 23:25", 30.9], ["keuangan", "Approval SPM", "karin", "02-27 23:25", "03-01 06:05", 30.7], ["keuangan", "Approval SPM Kabid", "nuha", "03-01 06:05", "03-01 13:35", 7.5], ["keuangan", "Approval SPM Kadiv", "nuha", "03-01 13:35", "03-02 09:08", 19.6], ["direksi", "Approval SPM Direksi", "phylin", "03-02 09:08", "03-02 18:26", 9.3], ["direksi", "Approval SPM Direksi", "phylin", "03-02 18:26", "03-04 08:55", 38.5], ["pembayaran", "Activity approval Penuh", "qaireen", "03-04 08:55", "03-05 04:29", 19.6]]}, {"id": "EPC.2602-40464-T1", "tgl": "2026-02-04", "b": "2026-02", "t": "PO_JASA", "s": "proses", "p": 2387.19, "by": 0.0, "sl": "SLIP-8949652", "sp": "SPM-5433467", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "hary", "02-04 12:22", "02-04 12:22", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "erik", "02-04 12:22", "02-05 12:59", 24.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "02-05 12:59", "02-06 05:58", 17.0], ["akuntansi", "Review SLIP", "ikhsan", "02-06 05:58", "02-06 13:38", 7.7], ["akuntansi", "Approval", "ikhsan", "02-06 13:38", "02-07 01:13", 11.6], ["keuangan", "Create SPM", "maudy", "02-07 01:13", "02-08 16:31", 39.3], ["keuangan", "Approval SPM", "karin", "02-08 16:31", "02-10 09:39", 41.1], ["keuangan", "Approval SPM Kabid", "maudy", "02-10 09:39", "02-11 11:52", 26.2], ["keuangan", "Approval SPM Kadiv", "karin", "02-11 11:52", "02-11 19:33", 7.7], ["direksi", "Approval SPM Direksi", "ogy", "02-11 19:33", "02-12 08:39", 13.1], ["direksi", "Approval SPM Direksi", "ogy", "02-12 08:39", "02-13 21:21", 36.7]]}, {"id": "EPC.2603-40041-T1", "tgl": "2026-03-10", "b": "2026-03", "t": "PO_JASA", "s": "proses", "p": 2301.42, "by": 0.0, "sl": "SLIP-4731005", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "abi", "03-10 16:40", "03-10 16:40", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "dedy", "03-10 16:40", "03-11 06:14", 13.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "03-11 06:14", "03-11 10:00", 3.8], ["akuntansi", "Review SLIP", "jehan", "03-11 10:00", "03-12 21:37", 35.6]]}, {"id": "EPC.2603-40083-T1", "tgl": "2026-03-17", "b": "2026-03", "t": "PO_JASA", "s": "selesai", "p": 2456.8, "by": 2456.8, "sl": "SLIP-3808924", "sp": "SPM-1759743", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "fulan", "03-17 11:56", "03-17 11:56", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "gany", "03-17 11:56", "03-18 02:03", 14.1], ["verifikasi dokumen", "Route SLip Start", "[system]", "03-18 02:03", "03-19 15:01", 37.0], ["akuntansi", "Review SLIP", "jehan", "03-19 15:01", "03-19 17:55", 2.9], ["akuntansi", "Approval", "ikhsan", "03-19 17:55", "03-19 20:37", 2.7], ["keuangan", "Create SPM", "lala", "03-19 20:37", "03-21 02:31", 29.9], ["keuangan", "Approval SPM", "karin", "03-21 02:31", "03-21 19:15", 16.7], ["keuangan", "Approval SPM Kabid", "maudy", "03-21 19:15", "03-23 11:20", 40.1], ["keuangan", "Approval SPM Kadiv", "lala", "03-23 11:20", "03-24 05:41", 18.4], ["direksi", "Approval SPM Direksi", "phylin", "03-24 05:41", "03-24 12:13", 6.5], ["direksi", "Approval SPM Direksi", "ogy", "03-24 12:13", "03-25 22:24", 34.2], ["pembayaran", "Activity approval Penuh", "razi", "03-25 22:24", "03-26 23:31", 25.1], ["pembayaran", "Ready To Clear", "razi", "03-26 23:31", "03-28 11:49", 36.3]]}, {"id": "EPC.2603-40196-T1", "tgl": "2026-03-10", "b": "2026-03", "t": "PO_JASA", "s": "proses", "p": 2342.12, "by": 0.0, "sl": "SLIP-3107085", "sp": "SPM-3201016", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "dki_consultan", "03-10 10:31", "03-10 10:31", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "erik", "03-10 10:31", "03-10 12:57", 2.4], ["verifikasi dokumen", "Route SLip Start", "[system]", "03-10 12:57", "03-11 06:39", 17.7], ["akuntansi", "Review SLIP", "ikhsan", "03-11 06:39", "03-12 03:04", 20.4], ["akuntansi", "Approval", "jehan", "03-12 03:04", "03-13 06:45", 27.7], ["keuangan", "Create SPM", "lala", "03-13 06:45", "03-13 16:24", 9.7], ["keuangan", "Approval SPM", "lala", "03-13 16:24", "03-14 13:21", 20.9], ["keuangan", "Approval SPM Kabid", "nuha", "03-14 13:21", "03-15 17:42", 28.4], ["keuangan", "Approval SPM Kadiv", "lala", "03-15 17:42", "03-16 17:08", 23.4], ["direksi", "Approval SPM Direksi", "ogy", "03-16 17:08", "03-17 00:03", 6.9], ["direksi", "Approval SPM Direksi", "ogy", "03-17 00:03", "03-17 10:25", 10.4]]}, {"id": "EPC.2603-40282-T1", "tgl": "2026-03-26", "b": "2026-03", "t": "PO_JASA", "s": "belum diproses", "p": 326.59, "by": 0.0, "sl": "-", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": []}, {"id": "EPC.2604-40027-T1", "tgl": "2026-04-21", "b": "2026-04", "t": "PO_JASA", "s": "belum diproses", "p": 834.92, "by": 0.0, "sl": "-", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": []}, {"id": "EPC.2604-40123-T1", "tgl": "2026-04-16", "b": "2026-04", "t": "PO_JASA", "s": "proses", "p": 14850.0, "by": 0.0, "sl": "SLIP-1063054", "sp": "SPM-9086650", "anom": "ANOMALI", "anomJenis": "Spike Nominal Pengajuan", "anomZona": "Zona Pengaju", "anomKet": "Nilai pengajuan Rp 14,85 M (6,1x di atas batas wajar PO_JASA ~Rp 2,4 M)", "lg": [["pengaju", "Pembuatan Invoice Mitra", "rizky", "04-16 17:40", "04-16 17:40", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "erik", "04-16 17:40", "04-17 11:17", 17.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "04-17 11:17", "04-18 07:51", 20.6], ["akuntansi", "Review SLIP", "jehan", "04-18 07:51", "04-19 03:16", 19.4], ["akuntansi", "Approval", "ikhsan", "04-19 03:16", "04-20 16:58", 37.7], ["keuangan", "Create SPM", "maudy", "04-20 16:58", "04-21 18:37", 25.6], ["keuangan", "Approval SPM", "lala", "04-21 18:37", "04-22 04:02", 9.4], ["keuangan", "Approval SPM Kabid", "nuha", "04-22 04:02", "04-22 16:27", 12.4], ["keuangan", "Approval SPM Kadiv", "karin", "04-22 16:27", "04-23 14:01", 21.6], ["direksi", "Approval SPM Direksi", "ogy", "04-23 14:01", "04-24 16:36", 26.6]]}, {"id": "EPC.2604-40193-T1", "tgl": "2026-04-27", "b": "2026-04", "t": "PO_JASA", "s": "selesai", "p": 2474.69, "by": 2474.69, "sl": "SLIP-2741387", "sp": "SPM-1804948", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "dedy", "04-27 13:11", "04-27 13:11", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "beny", "04-27 13:11", "04-29 00:07", 34.9], ["verifikasi dokumen", "Route SLip Start", "[system]", "04-29 00:07", "04-29 23:00", 22.9], ["akuntansi", "Review SLIP", "ikhsan", "04-29 23:00", "04-30 19:47", 20.8], ["akuntansi", "Approval", "ikhsan", "04-30 19:47", "05-01 20:40", 24.9], ["keuangan", "Create SPM", "maudy", "05-01 20:40", "05-03 08:43", 36.0], ["keuangan", "Approval SPM", "maudy", "05-03 08:43", "05-03 16:12", 7.5], ["keuangan", "Approval SPM Kabid", "karin", "05-03 16:12", "05-05 07:53", 39.7], ["keuangan", "Approval SPM Kadiv", "lala", "05-05 07:53", "05-06 21:20", 37.5], ["direksi", "Approval SPM Direksi", "phylin", "05-06 21:20", "05-07 15:21", 18.0], ["direksi", "Approval SPM Direksi", "ogy", "05-07 15:21", "05-09 06:58", 39.6], ["pembayaran", "Activity approval Penuh", "razi", "05-09 06:58", "05-10 18:35", 35.6], ["pembayaran", "Ready To Clear", "qaireen", "05-10 18:35", "05-11 23:18", 28.7]]}, {"id": "EPC.2604-40258-T1", "tgl": "2026-04-25", "b": "2026-04", "t": "PO_JASA", "s": "proses", "p": 2484.89, "by": 0.0, "sl": "SLIP-9692940", "sp": "SPM-830496", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "rizky", "04-25 17:16", "04-25 17:16", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "fulan", "04-25 17:16", "04-27 09:47", 40.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "04-27 09:47", "04-28 05:33", 19.8], ["akuntansi", "Review SLIP", "jehan", "04-28 05:33", "04-29 14:56", 33.4], ["akuntansi", "Approval", "jehan", "04-29 14:56", "05-01 05:51", 38.9], ["keuangan", "Create SPM", "karin", "05-01 05:51", "05-02 21:15", 39.4], ["keuangan", "Approval SPM", "karin", "05-02 21:15", "05-04 11:02", 37.8], ["keuangan", "Approval SPM Kabid", "lala", "05-04 11:02", "05-06 04:14", 41.2], ["keuangan", "Approval SPM Kadiv", "karin", "05-06 04:14", "05-06 07:21", 3.1]]}, {"id": "EPC.2605-40101-T1", "tgl": "2026-05-22", "b": "2026-05", "t": "PO_JASA", "s": "selesai", "p": 2477.11, "by": 2477.11, "sl": "SLIP-6964191", "sp": "SPM-8190872", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "beny", "05-22 17:49", "05-22 17:49", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "atta", "05-22 17:49", "05-24 04:16", 34.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "05-24 04:16", "05-25 19:51", 39.6], ["akuntansi", "Review SLIP", "ikhsan", "05-25 19:51", "05-26 17:13", 21.4], ["akuntansi", "Approval", "jehan", "05-26 17:13", "05-27 05:51", 12.6], ["keuangan", "Create SPM", "lala", "05-27 05:51", "05-28 05:15", 23.4], ["keuangan", "Approval SPM", "karin", "05-28 05:15", "05-28 17:45", 12.5], ["keuangan", "Approval SPM Kabid", "maudy", "05-28 17:45", "05-29 18:59", 25.2], ["keuangan", "Approval SPM Kadiv", "lala", "05-29 18:59", "05-30 20:52", 25.9], ["direksi", "Approval SPM Direksi", "ogy", "05-30 20:52", "05-31 04:26", 7.6], ["direksi", "Approval SPM Direksi", "ogy", "05-31 04:26", "05-31 20:45", 16.3], ["pembayaran", "Activity approval Penuh", "razi", "05-31 20:45", "06-01 08:22", 11.6], ["pembayaran", "Ready To Clear", "qaireen", "06-01 08:22", "06-02 02:44", 18.4]]}, {"id": "EPC.2605-40119-T1", "tgl": "2026-05-03", "b": "2026-05", "t": "PO_JASA", "s": "proses", "p": 2303.2, "by": 0.0, "sl": "SLIP-8778835", "sp": "SPM-8575482", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "rizky", "05-03 14:01", "05-03 14:01", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "tamdi", "05-03 14:01", "05-04 07:20", 17.3], ["verifikasi dokumen", "Route SLip Start", "[system]", "05-04 07:20", "05-04 22:58", 15.6], ["akuntansi", "Review SLIP", "ikhsan", "05-04 22:58", "05-05 19:21", 20.4], ["akuntansi", "Approval", "jehan", "05-05 19:21", "05-06 12:47", 17.4], ["keuangan", "Create SPM", "lala", "05-06 12:47", "05-07 23:40", 34.9], ["keuangan", "Approval SPM", "nuha", "05-07 23:40", "05-08 15:31", 15.8]]}, {"id": "EPC.2605-40370-T1", "tgl": "2026-05-31", "b": "2026-05", "t": "PO_JASA", "s": "proses", "p": 2428.5, "by": 0.0, "sl": "SLIP-3866721", "sp": "SPM-5814361", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "dedy", "05-31 08:18", "05-31 08:18", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "tamdi", "05-31 08:18", "06-01 12:44", 28.4], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-01 12:44", "06-01 18:18", 5.6], ["akuntansi", "Review SLIP", "jehan", "06-01 18:18", "06-03 09:58", 39.7], ["akuntansi", "Approval", "ikhsan", "06-03 09:58", "06-03 21:19", 11.3], ["keuangan", "Create SPM", "lala", "06-03 21:19", "06-05 15:59", 42.7], ["keuangan", "Approval SPM", "nuha", "06-05 15:59", "06-05 17:33", 1.6]]}, {"id": "EPC.2605-40383-T1", "tgl": "2026-05-08", "b": "2026-05", "t": "PO_JASA", "s": "proses", "p": 2262.04, "by": 0.0, "sl": "SLIP-8048378", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "05-08 10:09", "05-08 10:09", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "fulan", "05-08 10:09", "05-09 14:35", 28.4], ["verifikasi dokumen", "Route SLip Start", "[system]", "05-09 14:35", "05-09 21:10", 6.6], ["akuntansi", "Review SLIP", "ikhsan", "05-09 21:10", "05-10 16:00", 18.8], ["akuntansi", "Approval", "ikhsan", "05-10 16:00", "05-10 22:16", 6.3]]}, {"id": "EPC.2606-40060-T1", "tgl": "2026-06-05", "b": "2026-06", "t": "PO_JASA", "s": "proses", "p": 2244.55, "by": 0.0, "sl": "SLIP-7358247", "sp": "SPM-3108481", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "abi", "06-05 17:22", "06-05 17:22", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "tamdi", "06-05 17:22", "06-06 11:58", 18.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-06 11:58", "06-07 03:30", 15.5], ["akuntansi", "Review SLIP", "ikhsan", "06-07 03:30", "06-08 15:26", 35.9], ["akuntansi", "Approval", "jehan", "06-08 15:26", "06-08 22:49", 7.4], ["keuangan", "Create SPM", "karin", "06-08 22:49", "06-09 04:00", 5.2], ["keuangan", "Approval SPM", "karin", "06-09 04:00", "06-10 06:54", 26.9], ["keuangan", "Approval SPM Kabid", "maudy", "06-10 06:54", "06-11 13:03", 30.1]]}, {"id": "EPC.2606-40154-T1", "tgl": "2026-06-26", "b": "2026-06", "t": "PO_JASA", "s": "selesai", "p": 2452.96, "by": 2452.96, "sl": "SLIP-1260394", "sp": "SPM-5122218", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "06-26 14:59", "06-26 14:59", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "tamdi", "06-26 14:59", "06-27 18:38", 27.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-27 18:38", "06-28 08:42", 14.1], ["akuntansi", "Review SLIP", "ikhsan", "06-28 08:42", "06-30 00:35", 39.9], ["akuntansi", "Approval", "ikhsan", "06-30 00:35", "06-30 03:01", 2.4], ["keuangan", "Create SPM", "lala", "06-30 03:01", "07-01 10:23", 31.4], ["keuangan", "Approval SPM", "karin", "07-01 10:23", "07-01 12:45", 2.4], ["keuangan", "Approval SPM Kabid", "nuha", "07-01 12:45", "07-02 22:02", 33.3], ["keuangan", "Approval SPM Kadiv", "lala", "07-02 22:02", "07-03 03:13", 5.2], ["direksi", "Approval SPM Direksi", "phylin", "07-03 03:13", "07-04 05:39", 26.4], ["direksi", "Approval SPM Direksi", "phylin", "07-04 05:39", "07-05 09:10", 27.5], ["pembayaran", "Activity approval Penuh", "razi", "07-05 09:10", "07-06 16:00", 30.8], ["pembayaran", "Ready To Clear", "qaireen", "07-06 16:00", "07-08 02:58", 35.0]]}, {"id": "EPC.2606-40184-T1", "tgl": "2026-06-01", "b": "2026-06", "t": "PO_JASA", "s": "selesai", "p": 2427.88, "by": 2427.88, "sl": "SLIP-8497769", "sp": "SPM-466357", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "cindy", "06-01 11:30", "06-01 11:30", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "rizky", "06-01 11:30", "06-02 16:02", 28.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-02 16:02", "06-03 02:11", 10.2], ["akuntansi", "Review SLIP", "ikhsan", "06-03 02:11", "06-04 10:37", 32.4], ["akuntansi", "Approval", "ikhsan", "06-04 10:37", "06-05 07:50", 21.2], ["keuangan", "Create SPM", "karin", "06-05 07:50", "06-05 23:20", 15.5], ["keuangan", "Approval SPM", "lala", "06-05 23:20", "06-07 03:31", 28.2], ["keuangan", "Approval SPM Kabid", "maudy", "06-07 03:31", "06-07 16:01", 12.5], ["keuangan", "Approval SPM Kadiv", "maudy", "06-07 16:01", "06-08 21:14", 29.2], ["direksi", "Approval SPM Direksi", "phylin", "06-08 21:14", "06-10 08:11", 35.0], ["direksi", "Approval SPM Direksi", "phylin", "06-10 08:11", "06-10 15:22", 7.2], ["pembayaran", "Activity approval Penuh", "qaireen", "06-10 15:22", "06-10 19:07", 3.8], ["pembayaran", "Ready To Clear", "razi", "06-10 19:07", "06-12 13:56", 42.8]]}, {"id": "EPC.2606-40354-T1", "tgl": "2026-06-03", "b": "2026-06", "t": "PO_JASA", "s": "selesai", "p": 2479.44, "by": 2479.44, "sl": "SLIP-9131611", "sp": "SPM-2851506", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "06-03 17:47", "06-03 17:47", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "cindy", "06-03 17:47", "06-04 05:48", 12.0], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-04 05:48", "06-05 09:20", 27.5], ["akuntansi", "Review SLIP", "jehan", "06-05 09:20", "06-05 20:12", 10.9], ["akuntansi", "Approval", "jehan", "06-05 20:12", "06-06 05:32", 9.3], ["keuangan", "Create SPM", "nuha", "06-06 05:32", "06-06 08:50", 3.3], ["keuangan", "Approval SPM", "karin", "06-06 08:50", "06-06 19:36", 10.8], ["keuangan", "Approval SPM Kabid", "maudy", "06-06 19:36", "06-07 15:32", 19.9], ["keuangan", "Approval SPM Kadiv", "lala", "06-07 15:32", "06-09 05:09", 37.6], ["direksi", "Approval SPM Direksi", "phylin", "06-09 05:09", "06-09 11:50", 6.7], ["direksi", "Approval SPM Direksi", "phylin", "06-09 11:50", "06-10 16:36", 28.8], ["pembayaran", "Activity approval Penuh", "razi", "06-10 16:36", "06-11 00:16", 7.7], ["pembayaran", "Ready To Clear", "razi", "06-11 00:16", "06-11 21:42", 21.4]]}, {"id": "EPC.2606-40404-T1", "tgl": "2026-06-18", "b": "2026-06", "t": "PO_JASA", "s": "selesai", "p": 2498.29, "by": 3447.64, "sl": "SLIP-3221166", "sp": "SPM-6115885", "anom": "ANOMALI", "anomJenis": "Overpayment (Bayar > Ajuan)", "anomZona": "Zona Pembayaran", "anomKet": "Realisasi bayar Rp 3,447.64 Jt melebihi pengajuan Rp 2,498.29 Jt (+38%)", "lg": [["pengaju", "Pembuatan Invoice Mitra", "tamdi", "06-18 13:24", "06-18 13:24", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "gany", "06-18 13:24", "06-19 09:54", 20.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "06-19 09:54", "06-19 15:07", 5.2], ["akuntansi", "Review SLIP", "ikhsan", "06-19 15:07", "06-21 04:22", 37.2], ["akuntansi", "Approval", "jehan", "06-21 04:22", "06-22 06:44", 26.4], ["keuangan", "Create SPM", "maudy", "06-22 06:44", "06-23 22:19", 39.6], ["keuangan", "Approval SPM", "nuha", "06-23 22:19", "06-25 03:23", 29.1], ["keuangan", "Approval SPM Kabid", "karin", "06-25 03:23", "06-25 11:16", 7.9], ["keuangan", "Approval SPM Kadiv", "nuha", "06-25 11:16", "06-26 01:54", 14.6], ["direksi", "Approval SPM Direksi", "ogy", "06-26 01:54", "06-27 06:34", 28.7], ["direksi", "Approval SPM Direksi", "phylin", "06-27 06:34", "06-27 07:53", 1.3], ["pembayaran", "Activity approval Penuh", "razi", "06-27 07:53", "06-27 23:31", 15.6], ["pembayaran", "Ready To Clear", "qaireen", "06-27 23:31", "06-28 02:20", 2.8]]}, {"id": "EPC.2607-40034-T1", "tgl": "2026-07-01", "b": "2026-07", "t": "PO_JASA", "s": "proses", "p": 2310.89, "by": 0.0, "sl": "SLIP-1125049", "sp": "SPM-8673383", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "fulan", "07-01 12:51", "07-01 12:51", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "cindy", "07-01 12:51", "07-01 21:44", 8.9], ["verifikasi dokumen", "Route SLip Start", "[system]", "07-01 21:44", "07-02 11:34", 13.8], ["akuntansi", "Review SLIP", "ikhsan", "07-02 11:34", "07-02 18:25", 6.8], ["akuntansi", "Approval", "ikhsan", "07-02 18:25", "07-04 06:21", 35.9], ["keuangan", "Create SPM", "maudy", "07-04 06:21", "07-04 22:17", 15.9]]}, {"id": "EPC.2607-40137-T1", "tgl": "2026-07-01", "b": "2026-07", "t": "PO_JASA", "s": "belum diproses", "p": 1660.5, "by": 0.0, "sl": "-", "sp": "-", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": []}, {"id": "EPC.2607-40410-T1", "tgl": "2026-07-28", "b": "2026-07", "t": "PO_JASA", "s": "selesai", "p": 2496.37, "by": 2496.37, "sl": "SLIP-3299393", "sp": "SPM-8589525", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "tamdi", "07-28 15:05", "07-28 15:05", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "hary", "07-28 15:05", "07-30 04:32", 37.5], ["verifikasi dokumen", "Route SLip Start", "[system]", "07-30 04:32", "07-30 08:36", 4.1], ["akuntansi", "Review SLIP", "jehan", "07-30 08:36", "07-31 19:34", 35.0], ["akuntansi", "Approval", "ikhsan", "07-31 19:34", "08-02 04:06", 32.5], ["keuangan", "Create SPM", "nuha", "08-02 04:06", "08-02 08:53", 4.8], ["keuangan", "Approval SPM", "lala", "08-02 08:53", "08-03 03:50", 18.9], ["keuangan", "Approval SPM Kabid", "lala", "08-03 03:50", "08-04 09:04", 29.2], ["keuangan", "Approval SPM Kadiv", "nuha", "08-04 09:04", "08-04 17:42", 8.6], ["direksi", "Approval SPM Direksi", "ogy", "08-04 17:42", "08-05 09:34", 15.9], ["direksi", "Approval SPM Direksi", "phylin", "08-05 09:34", "08-06 11:51", 26.3], ["pembayaran", "Activity approval Penuh", "razi", "08-06 11:51", "08-06 21:27", 9.6], ["pembayaran", "Ready To Clear", "razi", "08-06 21:27", "08-07 22:49", 25.4]]}, {"id": "EPC.2608-40283-T1", "tgl": "2026-08-03", "b": "2026-08", "t": "PO_JASA", "s": "selesai", "p": 2457.38, "by": 2457.38, "sl": "SLIP-9341132", "sp": "SPM-9469782", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "08-03 14:10", "08-03 14:10", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "dki_consultan", "08-03 14:10", "08-05 07:03", 40.9], ["verifikasi dokumen", "Route SLip Start", "[system]", "08-05 07:03", "08-06 20:50", 37.8], ["akuntansi", "Review SLIP", "ikhsan", "08-06 20:50", "08-07 07:10", 10.3], ["akuntansi", "Approval", "ikhsan", "08-07 07:10", "08-08 08:44", 25.6], ["keuangan", "Create SPM", "maudy", "08-08 08:44", "08-08 18:24", 9.7], ["keuangan", "Approval SPM", "karin", "08-08 18:24", "08-10 11:18", 40.9], ["keuangan", "Approval SPM Kabid", "karin", "08-10 11:18", "08-10 15:17", 4.0], ["keuangan", "Approval SPM Kadiv", "karin", "08-10 15:17", "08-11 00:15", 9.0], ["direksi", "Approval SPM Direksi", "phylin", "08-11 00:15", "08-11 14:22", 14.1], ["direksi", "Approval SPM Direksi", "phylin", "08-11 14:22", "08-13 05:38", 39.3], ["pembayaran", "Activity approval Penuh", "razi", "08-13 05:38", "08-14 02:43", 21.1], ["pembayaran", "Ready To Clear", "qaireen", "08-14 02:43", "08-15 08:23", 29.7]]}, {"id": "EPC.2609-40144-T1", "tgl": "2026-09-06", "b": "2026-09", "t": "PO_JASA", "s": "selesai", "p": 2445.04, "by": 2445.04, "sl": "SLIP-7478596", "sp": "SPM-9835720", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "hary", "09-06 08:49", "09-06 08:49", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "fulan", "09-06 08:49", "09-07 11:38", 26.8], ["verifikasi dokumen", "Route SLip Start", "[system]", "09-07 11:38", "09-08 10:06", 22.5], ["akuntansi", "Review SLIP", "jehan", "09-08 10:06", "09-10 04:20", 42.2], ["akuntansi", "Approval", "ikhsan", "09-10 04:20", "09-11 10:56", 30.6], ["keuangan", "Create SPM", "karin", "09-11 10:56", "09-13 01:04", 38.1], ["keuangan", "Approval SPM", "maudy", "09-13 01:04", "09-13 13:07", 12.1], ["keuangan", "Approval SPM Kabid", "lala", "09-13 13:07", "09-13 23:18", 10.2], ["keuangan", "Approval SPM Kadiv", "lala", "09-13 23:18", "09-15 10:16", 35.0], ["direksi", "Approval SPM Direksi", "phylin", "09-15 10:16", "09-16 08:29", 22.2], ["direksi", "Approval SPM Direksi", "phylin", "09-16 08:29", "09-17 04:11", 19.7], ["pembayaran", "Activity approval Penuh", "razi", "09-17 04:11", "09-17 08:58", 4.8], ["pembayaran", "Ready To Clear", "razi", "09-17 08:58", "09-17 20:30", 11.5]]}, {"id": "EPC.2610-40419-T1", "tgl": "2026-10-17", "b": "2026-10", "t": "PO_JASA", "s": "selesai", "p": 2464.33, "by": 2464.33, "sl": "SLIP-5074187", "sp": "SPM-4348017", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "gany", "10-17 09:52", "10-17 09:52", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "abi", "10-17 09:52", "10-18 19:54", 34.0], ["verifikasi dokumen", "Route SLip Start", "[system]", "10-18 19:54", "10-19 03:35", 7.7], ["akuntansi", "Review SLIP", "jehan", "10-19 03:35", "10-19 08:26", 4.8], ["akuntansi", "Approval", "ikhsan", "10-19 08:26", "10-20 22:02", 37.6], ["keuangan", "Create SPM", "nuha", "10-20 22:02", "10-22 13:33", 39.5], ["keuangan", "Approval SPM", "nuha", "10-22 13:33", "10-22 20:37", 7.1], ["keuangan", "Approval SPM Kabid", "karin", "10-22 20:37", "10-24 08:52", 36.2], ["keuangan", "Approval SPM Kadiv", "karin", "10-24 08:52", "10-25 01:28", 16.6], ["direksi", "Approval SPM Direksi", "phylin", "10-25 01:28", "10-26 01:11", 23.7], ["direksi", "Approval SPM Direksi", "phylin", "10-26 01:11", "10-27 03:09", 26.0], ["pembayaran", "Activity approval Penuh", "razi", "10-27 03:09", "10-28 02:58", 23.8], ["pembayaran", "Ready To Clear", "razi", "10-28 02:58", "10-28 19:45", 16.8]]}, {"id": "EPC.2611-40175-T1", "tgl": "2026-11-03", "b": "2026-11", "t": "PO_JASA", "s": "selesai", "p": 2471.41, "by": 2471.41, "sl": "SLIP-7852041", "sp": "SPM-5797631", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "arif", "11-03 09:15", "11-03 09:15", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "deka", "11-03 09:15", "11-04 23:53", 38.6], ["verifikasi dokumen", "Route SLip Start", "[system]", "11-04 23:53", "11-05 01:52", 2.0], ["akuntansi", "Review SLIP", "ikhsan", "11-05 01:52", "11-05 15:59", 14.1], ["akuntansi", "Approval", "jehan", "11-05 15:59", "11-07 08:41", 40.7], ["keuangan", "Create SPM", "karin", "11-07 08:41", "11-07 16:33", 7.9], ["keuangan", "Approval SPM", "nuha", "11-07 16:33", "11-09 07:51", 39.3], ["keuangan", "Approval SPM Kabid", "nuha", "11-09 07:51", "11-10 06:34", 22.7], ["keuangan", "Approval SPM Kadiv", "maudy", "11-10 06:34", "11-11 05:27", 22.9], ["direksi", "Approval SPM Direksi", "ogy", "11-11 05:27", "11-12 01:42", 20.2], ["direksi", "Approval SPM Direksi", "phylin", "11-12 01:42", "11-12 06:51", 5.2], ["pembayaran", "Activity approval Penuh", "qaireen", "11-12 06:51", "11-13 19:10", 36.3], ["pembayaran", "Ready To Clear", "razi", "11-13 19:10", "11-15 02:29", 31.3]]}, {"id": "EPC.2611-40358-T1", "tgl": "2026-11-27", "b": "2026-11", "t": "PO_JASA", "s": "selesai", "p": 2481.95, "by": 2481.95, "sl": "SLIP-6998286", "sp": "SPM-7138370", "anom": "NORMAL", "anomJenis": "", "anomZona": "", "anomKet": "", "lg": [["pengaju", "Pembuatan Invoice Mitra", "hary", "11-27 15:39", "11-27 15:39", 0.0], ["pengaju", "Pengajuan Invoice Mitra", "erik", "11-27 15:39", "11-28 16:31", 24.9], ["verifikasi dokumen", "Route SLip Start", "[system]", "11-28 16:31", "11-28 17:35", 1.1], ["akuntansi", "Review SLIP", "jehan", "11-28 17:35", "11-30 12:17", 42.7], ["akuntansi", "Approval", "jehan", "11-30 12:17", "12-01 19:58", 31.7], ["keuangan", "Create SPM", "karin", "12-01 19:58", "12-02 04:09", 8.2], ["keuangan", "Approval SPM", "karin", "12-02 04:09", "12-02 05:49", 1.7], ["keuangan", "Approval SPM Kabid", "karin", "12-02 05:49", "12-02 11:14", 5.4], ["keuangan", "Approval SPM Kadiv", "karin", "12-02 11:14", "12-03 03:38", 16.4], ["direksi", "Approval SPM Direksi", "phylin", "12-03 03:38", "12-03 20:36", 17.0], ["direksi", "Approval SPM Direksi", "ogy", "12-03 20:36", "12-03 23:54", 3.3], ["pembayaran", "Activity approval Penuh", "qaireen", "12-03 23:54", "12-05 04:58", 29.1], ["pembayaran", "Ready To Clear", "razi", "12-05 04:58", "12-06 20:51", 39.9]]}, {"id": "PB2601-00004-S", "tgl": "2026-01-15", "b": "2026-01", "t": "PO_BIJIH", "s": "selesai", "p": 478.08, "by": 597.6, "sl": "SLIP-1888543", "sp": "SPM-2050814", "anom": "ANOMALI", "anomJenis": "Overpayment (Bayar > Ajuan)", "anomZona": "Zona Pembayaran", "anomKet": "Realisasi bayar +25% lebih tinggi dari nilai dokumen pengajuan", "lg": [["pengaju", "Penerimaan Bijih", "beny", "01-15 17:54", "01-15 17:54", 0.0], ["pengaju", "Registrasi Sample", "arif", "01-15 17:54", "01-17 07:41", 37.8], ["pengaju", "Uji Kadar Sn", "fulan", "01-17 07:41", "01-19 01:17", 41.6], ["pengaju", "Submit Penerimaan Bijih", "dedy", "01-19 01:17", "01-19 03:03", 1.8], ["pengaju", "Purchase Order", "hary", "01-19 03:03", "01-19 08:39", 5.6], ["pengaju", "Slip Perhitungan Pembayaran", "rizky", "01-19 08:39", "01-20 11:27", 26.8], ["pengaju", "eInvoice", "dki_consultan", "01-20 11:27", "01-21 08:22", 20.9], ["pengaju", "NPP", "cindy", "01-21 08:22", "01-22 14:31", 30.1], ["verifikasi dokumen", "Pushdate SAP - AP.Z", "[system]", "01-22 14:31", "01-23 08:57", 18.4], ["verifikasi dokumen", "Route SLip Start", "[system]", "01-23 08:57", "01-23 11:15", 2.3], ["akuntansi", "Review SLIP", "jehan", "01-23 11:15", "01-23 18:23", 7.1], ["akuntansi", "Approval SLIP", "jehan", "01-23 18:23", "01-24 05:33", 11.2], ["keuangan", "Create SPM", "maudy", "01-24 05:33", "01-25 10:37", 29.1], ["keuangan", "Approval SPM", "nuha", "01-25 10:37", "01-26 12:00", 25.4], ["keuangan", "Approval SPM kabid", "maudy", "01-26 12:00", "01-27 03:14", 15.2], ["keuangan", "Approval SPM kadiv", "karin", "01-27 03:14", "01-28 03:13", 24.0], ["direksi", "Approval SPM direksi", "ogy", "01-28 03:13", "01-28 20:52", 17.6], ["direksi", "Approval SPM direksi", "ogy", "01-28 20:52", "01-29 01:45", 4.9], ["pembayaran", "Activity approval Penuh", "qaireen", "01-29 01:45", "01-30 17:33", 39.8], ["pembayaran", "Ready To Clear", "qaireen", "01-30 17:33", "01-30 22:59", 5.4]]}, {"id": "PB2601-00081-S", "tgl": "2026-01-17", "b": "2026-01", "t": "PO_BIJIH", "s": "proses", "p": 257.27, "by": 0.0, "sl": "-", "sp": "-", "anom": "ANOMALI", "anomJenis": "Bottleneck Zona Pengaju", "anomZona": "Zona Pengaju", "anomKet": "Durasi verifikasi & slip di Zona Pengaju mencapai 278,5 jam (11,6 hari)", "lg": [["pengaju", "Penerimaan Bijih", "dki_consultan", "01-17 16:42", "01-17 16:42", 0.0], ["pengaju", "Registrasi Sample", "dki_consultan", "01-17 16:42", "01-19 06:59", 38.3], ["pengaju", "Uji Kadar Sn", "dki_consultan", "01-19 06:59", "01-19 09:24", 2.4], ["pengaju", "Submit Penerimaan Bijih", "cindy", "01-19 09:24", "01-20 04:11", 18.8], ["pengaju", "Purchase Order", "beny", "01-20 04:11", "01-31 18:41", 278.5]]}, {"id": "POB2601-50010", "tgl": "2026-01-27", "b": "2026-01", "t": "PO_BARANG", "s": "selesai", "p": 419.99, "by": 419.99, "sl": "SLIP-7346039", "sp": "SPM-1896392", "anom": "ANOMALI", "anomJenis": "Anomali Backdate Dokumen", "anomZona": "Zona Verifikasi Dokumen", "anomKet": "Tanggal SLIP & mulai proses tercatat 5 hari lebih awal dari Tanggal Dokumen", "lg": [["pengaju", "Registrasi Invoice Mitra", "deka", "01-22 09:15", "01-27 13:27", 124.2], ["pengaju", "Submit Invoice Mitra", "fulan", "01-27 13:27", "01-28 20:53", 31.4], ["verifikasi dokumen", "Route SLip Start", "[system]", "01-28 20:53", "01-30 02:54", 30.0], ["akuntansi", "Review SLIP", "ikhsan", "01-30 02:54", "01-30 12:28", 9.6], ["akuntansi", "Approval", "ikhsan", "01-30 12:28", "01-31 00:24", 11.9], ["keuangan", "Create SPM", "nuha", "01-31 00:24", "01-31 07:19", 6.9], ["keuangan", "Approval SPM", "karin", "01-31 07:19", "02-01 18:02", 34.7], ["keuangan", "Approval SPM Kabid", "lala", "02-01 18:02", "02-02 14:13", 20.2], ["keuangan", "Approval SPM Kadiv", "karin", "02-02 14:13", "02-03 13:13", 23.0], ["direksi", "Approval SPM Direksi", "ogy", "02-03 13:13", "02-04 08:24", 19.2], ["direksi", "Approval SPM Direksi", "ogy", "02-04 08:24", "02-04 14:47", 6.4], ["pembayaran", "Activity approval Penuh", "qaireen", "02-04 14:47", "02-05 16:47", 26.0], ["pembayaran", "Ready To Clear", "razi", "02-05 16:47", "02-06 11:38", 18.9]]}, {"id": "POB2601-50032", "tgl": "2026-01-13", "b": "2026-01", "t": "PO_BARANG", "s": "proses", "p": 329.35, "by": 0.0, "sl": "SLIP-2548009", "sp": "-", "anom": "ANOMALI", "anomJenis": "Looping Rework Akuntansi", "anomZona": "Zona Akuntansi", "anomKet": "Terjadi 3x siklus revisi ulang SLIP di Zona Akuntansi (total tambahan 133,5 jam)", "lg": [["pengaju", "Registrasi Invoice Mitra", "tamdi", "01-13 16:30", "01-13 16:30", 0.0], ["pengaju", "Submit Invoice Mitra", "beny", "01-13 16:30", "01-14 03:15", 10.8], ["verifikasi dokumen", "Route SLip Start", "[system]", "01-14 03:15", "01-15 04:58", 25.7], ["akuntansi", "Review SLIP", "ikhsan", "01-15 04:58", "01-15 10:25", 5.5], ["akuntansi", "Revisi & Review Ulang SLIP #1", "jehan", "01-15 10:25", "01-17 06:55", 44.5], ["akuntansi", "Revisi & Review Ulang SLIP #2", "jehan", "01-17 10:25", "01-19 06:55", 44.5], ["akuntansi", "Revisi & Review Ulang SLIP #3", "jehan", "01-19 10:25", "01-21 06:55", 44.5]]}, {"id": "TNP2601-1000013", "tgl": "2026-01-02", "b": "2026-01", "t": "Non-PO", "s": "selesai", "p": 4.19, "by": 4.19, "sl": "SLIP-1874535", "sp": "SPM-8952365", "anom": "ANOMALI", "anomJenis": "Bottleneck Zona Pembayaran", "anomZona": "Zona Pembayaran", "anomKet": "Proses kliring di Zona Pembayaran memakan waktu 294,0 jam (12,25 hari)", "lg": [["pengaju", "Create NPP", "deka", "01-02 11:42", "01-02 11:42", 0.0], ["pengaju", "Approval Divisi Kabag", "gany", "01-02 11:42", "01-03 18:00", 30.3], ["pengaju", "Approval Divisi Kabid", "cindy", "01-03 18:00", "01-03 19:55", 1.9], ["pengaju", "Approval Divisi Kadiv", "abi", "01-03 19:55", "01-05 03:40", 31.8], ["pengaju", "SLIP NPP Review", "rizky", "01-05 03:40", "01-06 11:58", 32.3], ["verifikasi dokumen", "Route SLip Start", "[system]", "01-06 11:58", "01-07 22:16", 34.3], ["akuntansi", "Review SLIP", "ikhsan", "01-07 22:16", "01-08 15:03", 16.8], ["akuntansi", "Approval", "ikhsan", "01-08 15:03", "01-09 08:57", 17.9], ["keuangan", "Create SPM", "lala", "01-09 08:57", "01-09 13:50", 4.9], ["keuangan", "Approval SPM", "maudy", "01-09 13:50", "01-10 08:47", 18.9], ["keuangan", "Approval SPM Kabid", "maudy", "01-10 08:47", "01-10 18:20", 9.6], ["keuangan", "Approval SPM Kadiv", "nuha", "01-10 18:20", "01-10 21:47", 3.5], ["pembayaran", "Activity approval Penuh", "qaireen", "01-10 21:47", "01-12 13:49", 40.0], ["pembayaran", "Ready To Clear", "razi", "01-12 13:49", "01-24 19:49", 294.0]]}, {"id": "TNP2601-1000095", "tgl": "2026-01-13", "b": "2026-01", "t": "Non-PO", "s": "proses", "p": 485.0, "by": 0.0, "sl": "-", "sp": "-", "anom": "ANOMALI", "anomJenis": "Spike Nominal Non-PO", "anomZona": "Zona Pengaju", "anomKet": "Pengajuan Non-PO sebesar Rp 485 Jt (melampaui plafon Non-PO Rp 25 Jt)", "lg": [["pengaju", "Create NPP", "gany", "01-13 15:21", "01-13 15:21", 0.0], ["pengaju", "Approval Divisi Kabag", "arif", "01-13 15:21", "01-13 22:21", 7.0], ["pengaju", "Approval Divisi Kabid", "tamdi", "01-13 22:21", "01-14 21:51", 23.5], ["pengaju", "Approval Divisi Kadiv", "deka", "01-14 21:51", "01-15 19:47", 21.9]]}];
+
+    const ZONA_DATA = [
+      { zona: 'Pembayaran', avg: 28.64, events: 2763 },
+      { zona: 'Akuntansi', avg: 22.31, events: 3422 },
+      { zona: 'Keuangan', avg: 22.12, events: 6312 },
+      { zona: 'Direksi', avg: 22.18, events: 2173 },
+      { zona: 'Verifikasi Dokumen', avg: 22.05, events: 2287 },
+      { zona: 'Pengaju', avg: 17.01, events: 8516 }
+    ];
+
+    const STUCK_DATA = [
+      { label: 'Non-PO | Approval SPM Kadiv', cnt: 29 },
+      { label: 'PO_JASA | Approval SPM Direksi', cnt: 26 },
+      { label: 'PO_BIJIH | Approval SPM Direksi', cnt: 19 },
+      { label: 'PO_BARANG | Registrasi Invoice', cnt: 18 },
+      { label: 'PO_JASA | Review SLIP', cnt: 17 },
+      { label: 'PO_BARANG | Approval SPM Direksi', cnt: 16 },
+      { label: 'PO_JASA | Approval Akuntansi', cnt: 16 },
+      { label: 'Non-PO | Approval Akuntansi', cnt: 16 },
+      { label: 'PO_JASA | Pengajuan Invoice', cnt: 15 },
+      { label: 'Non-PO | Approval Divisi Kabag', cnt: 15 }
+    ];
+
+    const SLOW_ACTIVITIES = [
+      { tipe: 'Non-PO', zona: 'pembayaran', act: 'Activity approval Penuh', cnt: 334, avg: 66.74, p90: 95.80 },
+      { tipe: 'PO_JASA', zona: 'pembayaran', act: 'Activity approval Penuh', cnt: 349, avg: 25.97, p90: 41.51 },
+      { tipe: 'PO_BARANG', zona: 'akuntansi', act: 'Revisi & Review Ulang SLIP (Anomali)', cnt: 3, avg: 44.50, p90: 44.50 },
+      { tipe: 'PO_BARANG', zona: 'keuangan', act: 'Approval SPM', cnt: 331, avg: 23.30, p90: 39.77 },
+      { tipe: 'PO_JASA', zona: 'keuangan', act: 'Approval SPM Kabid', cnt: 401, avg: 23.16, p90: 39.98 },
+      { tipe: 'PO_BIJIH', zona: 'pengaju', act: 'Slip Perhitungan Pembayaran', cnt: 549, avg: 23.54, p90: 39.40 },
+      { tipe: 'PO_JASA', zona: 'direksi', act: 'Approval SPM Direksi', cnt: 698, avg: 22.45, p90: 39.90 }
+    ];
+
+    let charts = {};
+    let detailChart = null;
+    const fmtM = v => `Rp ${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} M`;
+    const fmtJt = v => `Rp ${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Jt`;
+
+    const ZONA_COLORS = {
+      'pengaju': '#38bdf8',
+      'verifikasi dokumen': '#a78bfa',
+      'akuntansi': '#f59e0b',
+      'keuangan': '#6366f1',
+      'direksi': '#ec4899',
+      'pembayaran': '#10b981'
+    };
+
+    function initSelects() {
+      const selB = document.getElementById('filterBulan');
+      const months = [...new Set(MONTHLY_DATA.map(m => m.bulan))];
+      months.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b;
+        opt.textContent = b;
+        selB.appendChild(opt);
+      });
+    }
+
+    function renderDashboard() {
+      const tipe = document.getElementById('filterTipe').value;
+      const bulan = document.getElementById('filterBulan').value;
+      const baseSummary = TYPE_SUMMARY[tipe] || TYPE_SUMMARY.ALL;
+
+      const byTipe = MONTHLY_DATA.filter(d => d.tipe === tipe);
+      const filteredMonthly = bulan === 'ALL' ? byTipe : byTipe.filter(d => d.bulan === bulan);
+
+      let s = { ...baseSummary };
+      if (bulan !== 'ALL' && filteredMonthly.length > 0) {
+        const m = filteredMonthly[0];
+        s.cnt = m.cnt;
+        s.selesai = m.selesai;
+        s.proses = m.proses;
+        s.belum = m.belum;
+        s.pengajuan = m.pengajuan;
+        s.bayar = m.bayar;
+        s.prosesVal = Math.max(0, +(m.pengajuan - m.bayar).toFixed(2));
+      }
+
+      document.getElementById('titleMonthly').textContent =
+        `Tren Bulanan (${tipe === 'ALL' ? 'Semua Tipe' : tipe}): Nilai Pengajuan vs Realisasi Bayar (Rp Miliar)`;
+      document.getElementById('titleZonaStack').textContent =
+        `Rata-Rata Durasi Transaksi per Zona (${tipe === 'ALL' ? 'Semua Tipe' : tipe}) — Stacked Bar (Jam)`;
+
+      document.getElementById('kpiPengajuan').textContent = fmtM(s.pengajuan);
+      document.getElementById('kpiTrxCount').textContent = `${s.cnt.toLocaleString('id-ID')} dokumen (${s.belum} belum diproses)`;
+      document.getElementById('kpiBayar').textContent = fmtM(s.bayar);
+      const rate = s.pengajuan > 0 ? ((s.bayar / s.pengajuan) * 100).toFixed(2) : '0.00';
+      document.getElementById('kpiRate').textContent = `${rate}% terserap | ${s.selesai} selesai`;
+      document.getElementById('kpiProses').textContent = fmtM(s.prosesVal);
+      document.getElementById('kpiProsesCnt').textContent = `${s.proses} transaksi masih dalam proses`;
+      document.getElementById('kpiLeadTime').textContent = `${s.dTot.toFixed(2)} Hari`;
+      document.getElementById('kpiLeadDetail').textContent = `Dok→SLIP: ${s.dSlip.toFixed(2)} hr | SLIP→SPM: ${s.dSpm.toFixed(2)} hr`;
+      document.getElementById('kpiAnomali').textContent = `${s.anomCnt} Kasus`;
+
+      Object.values(charts).forEach(c => c.destroy());
+
+      // 1. Chart Tren Bulanan
+      charts.monthly = new Chart(document.getElementById('chartMonthly'), {
+        type: 'bar',
+        data: {
+          labels: filteredMonthly.map(d => d.bulan),
+          datasets: [
+            { label: 'Nilai Pengajuan (Rp M)', data: filteredMonthly.map(d => d.pengajuan), backgroundColor: '#6366f1', borderRadius: 6 },
+            { label: 'Realisasi Bayar (Rp M)', data: filteredMonthly.map(d => d.bayar), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1' } },
+            datalabels: {
+              color: '#f8fafc',
+              anchor: 'end',
+              align: 'top',
+              font: { size: 9.5, weight: 'bold' },
+              formatter: v => v.toFixed(2)
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      // 2. Chart Status Doughnut
+      const statusTotal = s.selesai + s.proses + s.belum;
+      charts.status = new Chart(document.getElementById('chartStatus'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Selesai', 'Proses', 'Belum Diproses'],
+          datasets: [{
+            data: [s.selesai, s.proses, s.belum],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1' } },
+            datalabels: {
+              color: '#ffffff',
+              font: { size: 11, weight: 'bold' },
+              formatter: (val) => {
+                const pct = statusTotal ? ((val / statusTotal) * 100).toFixed(1) : 0;
+                return `${val.toLocaleString('id-ID')}\n(${pct}%)`;
+              }
+            }
+          }
+        }
+      });
+
+      // 3. Stacked Bar Chart: Rata-Rata Durasi Transaksi per Zona
+      const stackByTipe = ZONA_STACK_DATA.filter(d => d.t === tipe);
+      const filteredStack = bulan === 'ALL' ? stackByTipe : stackByTipe.filter(d => d.b === bulan);
+      const zonaOrder = ['pengaju', 'verifikasi dokumen', 'akuntansi', 'keuangan', 'direksi', 'pembayaran'];
+      const zonaLabels = {
+        'pengaju': 'Pengaju',
+        'verifikasi dokumen': 'Verifikasi Dokumen',
+        'akuntansi': 'Akuntansi',
+        'keuangan': 'Keuangan',
+        'direksi': 'Direksi',
+        'pembayaran': 'Pembayaran'
+      };
+
+      charts.zonaStack = new Chart(document.getElementById('chartZonaStack'), {
+        type: 'bar',
+        data: {
+          labels: filteredStack.map(d => d.b),
+          datasets: zonaOrder.map(z => ({
+            label: zonaLabels[z],
+            data: filteredStack.map(d => d[z] || 0),
+            backgroundColor: ZONA_COLORS[z],
+            borderRadius: 2
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              callbacks: {
+                footer: (items) => {
+                  const total = items.reduce((sum, item) => sum + item.parsed.y, 0);
+                  return `Total Rata-Rata End-to-End: ${total.toFixed(1)} jam (${(total / 24).toFixed(1)} hari)`;
+                }
+              }
+            },
+            datalabels: {
+              color: '#0f172a',
+              font: { size: 9, weight: 'bold' },
+              formatter: (val) => val >= 15 ? val.toFixed(0) : ''
+            }
+          },
+          scales: {
+            x: { stacked: true, ticks: { color: '#94a3b8' } },
+            y: {
+              stacked: true,
+              ticks: { color: '#94a3b8' },
+              grid: { color: '#1e293b' },
+              title: { display: true, text: 'Rata-Rata Durasi (Jam)', color: '#94a3b8', font: { size: 11 } }
+            }
+          }
+        }
+      });
+
+      // 4. Horizontal Bar Bottleneck Zona
+      charts.zona = new Chart(document.getElementById('chartZona'), {
+        type: 'bar',
+        data: {
+          labels: ZONA_DATA.map(z => z.zona),
+          datasets: [{
+            label: 'Rata-Rata Durasi (Jam)',
+            data: ZONA_DATA.map(z => z.avg),
+            backgroundColor: ZONA_DATA.map(z => z.avg > 25 ? '#f43f5e' : '#38bdf8'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 55 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              color: '#f8fafc',
+              anchor: 'end',
+              align: 'right',
+              font: { size: 11, weight: 'bold' },
+              formatter: v => `${v.toFixed(2)} j`
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            y: { ticks: { color: '#cbd5e1' } }
+          }
+        }
+      });
+
+      // 5. Horizontal Bar Top 10 Stuck
+      charts.stuck = new Chart(document.getElementById('chartStuck'), {
+        type: 'bar',
+        data: {
+          labels: STUCK_DATA.map(x => x.label),
+          datasets: [{
+            label: 'Jumlah Transaksi Tertahan',
+            data: STUCK_DATA.map(x => x.cnt),
+            backgroundColor: '#f59e0b',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 40 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              color: '#fef3c7',
+              anchor: 'end',
+              align: 'right',
+              font: { size: 11, weight: 'bold' },
+              formatter: v => `${v} trx`
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            y: { ticks: { color: '#cbd5e1', font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 6. Tabel Matriks Aktivitas Terlama
+      const tbody = document.getElementById('tableActivities');
+      const rows = tipe === 'ALL' ? SLOW_ACTIVITIES : SLOW_ACTIVITIES.filter(a => a.tipe === tipe);
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2.5 px-3 font-medium text-indigo-300">${r.tipe}</td>
+          <td class="py-2.5 px-3 capitalize text-slate-300">${r.zona}</td>
+          <td class="py-2.5 px-3 text-white">${r.act}</td>
+          <td class="py-2.5 px-3 text-right text-slate-300">${r.cnt.toLocaleString('id-ID')}</td>
+          <td class="py-2.5 px-3 text-right font-semibold ${r.avg > 30 ? 'text-rose-400' : 'text-amber-300'}">${r.avg.toFixed(2)} jam</td>
+          <td class="py-2.5 px-3 text-right text-slate-400">${r.p90.toFixed(2)} jam</td>
+        </tr>
+      `).join('');
+
+      renderTransactionsTable();
+    }
+
+    // Render Tabel Transaksi (Klik baris -> Halaman Detail Lebar Penuh)
+    function renderTransactionsTable() {
+      const tipe = document.getElementById('filterTipe').value;
+      const bulan = document.getElementById('filterBulan').value;
+      const anomF = document.getElementById('filterAnomaliTrx').value;
+      const statusF = document.getElementById('filterStatusTrx').value;
+      const q = document.getElementById('searchTrx').value.trim().toLowerCase();
+
+      const filtered = TRANSACTIONS_DATA.filter(tr => {
+        if (tipe !== 'ALL' && tr.t !== tipe) return false;
+        if (bulan !== 'ALL' && tr.b !== bulan) return false;
+        if (anomF !== 'ALL' && tr.anom !== anomF) return false;
+        if (statusF !== 'ALL' && tr.s !== statusF) return false;
+        if (q && !(
+          tr.id.toLowerCase().includes(q) ||
+          tr.sl.toLowerCase().includes(q) ||
+          tr.sp.toLowerCase().includes(q) ||
+          (tr.anomJenis && tr.anomJenis.toLowerCase().includes(q)) ||
+          (tr.anomZona && tr.anomZona.toLowerCase().includes(q))
+        )) return false;
+        return true;
+      });
+
+      const displayRows = filtered.slice(0, 200);
+      const tbody = document.getElementById('tableTransactions');
+
+      tbody.innerHTML = displayRows.map((tr) => {
+        const statusBadge = tr.s === 'selesai'
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+          : tr.s === 'proses'
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+            : 'bg-slate-700/60 text-slate-300 border-slate-600';
+
+        const anomBadge = tr.anom === 'ANOMALI'
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">${tr.anomJenis}</span>`
+          : `<span class="text-slate-500 text-[11px]">Normal</span>`;
+
+        const rowHighlight = tr.anom === 'ANOMALI' ? 'bg-rose-950/20 hover:bg-rose-950/40' : 'hover:bg-indigo-950/40';
+
+        return `
+          <tr class="trx-row ${rowHighlight} cursor-pointer transition" data-trx-id="${tr.id}">
+            <td class="py-2.5 px-3 font-semibold text-indigo-300 whitespace-nowrap">${tr.id}</td>
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${tr.tgl}</td>
+            <td class="py-2.5 px-3 text-slate-200 whitespace-nowrap">${tr.t}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadge}">${tr.s}</span>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${anomBadge}</td>
+            <td class="py-2.5 px-3 text-right text-slate-200 whitespace-nowrap">${tr.p.toLocaleString('id-ID', { minimumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-right text-emerald-400 whitespace-nowrap">${tr.by.toLocaleString('id-ID', { minimumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 text-[11px] font-medium">Buka Detail →</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('trxTableInfo').textContent =
+        `Menampilkan ${displayRows.length} dari ${filtered.length} transaksi sesuai filter`;
+
+      document.querySelectorAll('.trx-row').forEach(row => {
+        row.addEventListener('click', () => openTransactionDetailPage(row.dataset.trxId));
+      });
+    }
+
+    // Buka Halaman Detail Lebar Penuh saat transaksi diklik
+    function openTransactionDetailPage(trxId) {
+      const tr = TRANSACTIONS_DATA.find(x => x.id === trxId);
+      if (!tr) return;
+
+      document.getElementById('mainDashboardView').classList.add('hidden');
+      document.getElementById('detailPageView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Populate Header & Badges
+      document.getElementById('detTitleId').textContent = `Detail Transaksi: ${tr.id}`;
+      document.getElementById('detBadgeTipe').textContent = tr.t;
+      document.getElementById('detBadgeStatus').textContent = tr.s.toUpperCase();
+
+      const badgeAnom = document.getElementById('detBadgeAnom');
+      const anomBanner = document.getElementById('detAnomalyBanner');
+      if (tr.anom === 'ANOMALI') {
+        badgeAnom.classList.remove('hidden');
+        badgeAnom.textContent = `ANOMALI: ${tr.anomJenis}`;
+        anomBanner.classList.remove('hidden');
+        document.getElementById('detAnomTitle').textContent = `Terdeteksi Anomali — ${tr.anomJenis}`;
+        document.getElementById('detAnomZonaTag').textContent = tr.anomZona || 'Multi-Zona';
+        document.getElementById('detAnomDesc').textContent = tr.anomKet || 'Terdapat penyimpangan pada data transaksi ini.';
+      } else {
+        badgeAnom.classList.add('hidden');
+        anomBanner.classList.add('hidden');
+      }
+
+      // Populate KPI Master Cards
+      document.getElementById('detTglDok').textContent = tr.tgl;
+      document.getElementById('detNilaiAjuan').textContent = fmtJt(tr.p);
+      document.getElementById('detNilaiBayar').textContent = fmtJt(tr.by);
+      document.getElementById('detNoSlip').textContent = tr.sl;
+      document.getElementById('detNoSpm').textContent = tr.sp;
+
+      const totalHours = tr.lg.reduce((acc, step) => acc + (step[5] || 0), 0);
+      document.getElementById('detTotalDuration').textContent = `${totalHours.toFixed(1)} Jam (${(totalHours / 24).toFixed(1)} Hari)`;
+      document.getElementById('detStepCountBadge').textContent = `${tr.lg.length} Tahap Aktivitas`;
+
+      // Hitung Akumulasi Waktu per Zona untuk Chart Detail
+      const zonaOrder = ['pengaju', 'verifikasi dokumen', 'akuntansi', 'keuangan', 'direksi', 'pembayaran'];
+      const zonaTotals = zonaOrder.map(z =>
+        tr.lg.filter(step => step[0] === z).reduce((sum, step) => sum + (step[5] || 0), 0)
+      );
+
+      if (detailChart) detailChart.destroy();
+      detailChart = new Chart(document.getElementById('chartDetailZona'), {
+        type: 'bar',
+        data: {
+          labels: ['Pengaju', 'Verif. Dok', 'Akuntansi', 'Keuangan', 'Direksi', 'Pembayaran'],
+          datasets: [{
+            label: 'Durasi (Jam)',
+            data: zonaTotals,
+            backgroundColor: zonaOrder.map(z => ZONA_COLORS[z]),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 48 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              color: '#f8fafc',
+              anchor: 'end',
+              align: 'right',
+              font: { size: 11, weight: 'bold' },
+              formatter: v => v > 0 ? `${v.toFixed(1)} j` : '0 j'
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            y: { ticks: { color: '#cbd5e1', font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Populate Timeline Step-by-Step
+      const container = document.getElementById('detTimelineContainer');
+      if (tr.lg.length === 0) {
+        container.innerHTML = `
+          <div class="bg-slate-800/60 border border-slate-700 p-6 rounded-xl text-center text-slate-400">
+            Transaksi berstatus <b>belum diproses</b> — belum ada catatan aktivitas.
+          </div>
+        `;
+      } else {
+        container.innerHTML = tr.lg.map((st, idx) => {
+          const zColor = ZONA_COLORS[st[0]] || '#94a3b8';
+          const isExtreme = st[5] >= 60;
+          const cardBorder = isExtreme ? 'border-rose-500/60 bg-rose-950/20' : 'border-slate-800 bg-slate-800/60';
+          return `
+            <div class="flex items-start justify-between gap-4 p-4 rounded-xl border ${cardBorder}">
+              <div class="flex items-start gap-3">
+                <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-slate-950 shrink-0 mt-0.5" style="background:${zColor}">
+                  ${idx + 1}
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-white text-sm">${st[1]}</span>
+                    <span class="px-2 py-0.5 rounded text-[11px] capitalize font-medium bg-slate-900 border border-slate-700" style="color:${zColor}">${st[0]}</span>
+                    ${isExtreme ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">BOTTLENECK EKSTREM</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-400 mt-1">
+                    PIC / Resource: <span class="text-indigo-300 font-medium">${st[2]}</span> · Waktu: <span class="text-slate-300">${st[3]} → ${st[4]}</span>
+                  </p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-sm font-bold ${isExtreme ? 'text-rose-400' : 'text-amber-300'}">${st[5].toFixed(1)} jam</span>
+                <p class="text-[11px] text-slate-500">${(st[5] / 24).toFixed(2)} hari</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    document.getElementById('btnBackToDashboard').addEventListener('click', () => {
+      document.getElementById('detailPageView').classList.add('hidden');
+      document.getElementById('mainDashboardView').classList.remove('hidden');
+    });
+
+    // Upload Excel Live
+    document.getElementById('excelUpload').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const wb = XLSX.read(evt.target.result, { type: 'binary', cellDates: true });
+        const mst = XLSX.utils.sheet_to_json(wb.Sheets['mst_tracking']);
+        const dtlSheet = wb.Sheets['dtl_tracking_log_filter'] || wb.Sheets['dtl_tracking_log'];
+        const dtl = dtlSheet ? XLSX.utils.sheet_to_json(dtlSheet) : [];
+
+        const logMap = {};
+        dtl.forEach(r => {
+          const tid = r['tracking_id'];
+          if (!tid) return;
+          const st = new Date(r['started_time']);
+          const en = new Date(r['ended_time']);
+          const dur = (!isNaN(st) && !isNaN(en)) ? +((en - st) / 3600000).toFixed(1) : (Number(r['durasi']) || 0);
+          const fmtDt = d => isNaN(d) ? '-' : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          if (!logMap[tid]) logMap[tid] = [];
+          logMap[tid].push({
+            ts: isNaN(st) ? 0 : st.getTime(),
+            step: [r['zona'] || '-', r['activity'] || '-', r['resources_id'] || '-', fmtDt(st), fmtDt(en), dur]
+          });
+        });
+
+        Object.keys(logMap).forEach(tid => {
+          logMap[tid].sort((a, b) => a.ts - b.ts);
+          logMap[tid] = logMap[tid].map(x => x.step);
+        });
+
+        TRANSACTIONS_DATA = mst.map(r => {
+          const d = new Date(r['tanggal dokumen']);
+          const tglStr = isNaN(d) ? String(r['tanggal dokumen']).slice(0, 10) : d.toISOString().slice(0, 10);
+          return {
+            id: r['no_pengajuan'],
+            tgl: tglStr,
+            b: tglStr.slice(0, 7),
+            t: r['tipe'],
+            s: r['status'],
+            p: +((Number(r['jumlah_pengajuan']) || 0) / 1e6).toFixed(2),
+            by: +((Number(r['jumlah_bayar']) || 0) / 1e6).toFixed(2),
+            sl: r['no_slip'] || '-',
+            sp: r['no_spm'] || '-',
+            anom: r['flag_anomali'] || 'NORMAL',
+            anomJenis: r['jenis_anomali'] || '',
+            anomZona: r['zona_anomali'] || '',
+            anomKet: r['keterangan_anomali'] || '',
+            lg: logMap[r['no_pengajuan']] || []
+          };
+        });
+
+        document.getElementById('dataBadge').textContent = `File Live Dimuat: ${file.name} (${mst.length} transaksi & ${dtl.length} log)`;
+        renderTransactionsTable();
+        alert(`Berhasil memuat ${mst.length} transaksi dan ${dtl.length} detail log waktu!`);
+      };
+      reader.readAsBinaryString(file);
+    });
+
+    document.getElementById('filterTipe').addEventListener('change', renderDashboard);
+    document.getElementById('filterBulan').addEventListener('change', renderDashboard);
+    document.getElementById('filterAnomaliTrx').addEventListener('change', renderTransactionsTable);
+    document.getElementById('filterStatusTrx').addEventListener('change', renderTransactionsTable);
+    document.getElementById('searchTrx').addEventListener('input', renderTransactionsTable);
+
+    initSelects();
+    renderDashboard();
+  </script>
+</body>
+</html>
